@@ -56,6 +56,20 @@ Idiomas soportados: **es** y **en** (UI y contenido). El idioma se elige por ses
 - **Cupos gratuitos limitados** (aprox.: OpenRouter `:free` 20 RPM / 50 RPD; Groq 30 RPM / 1.000 RPD; NVIDIA NIM por modelo; GLM 1 petición concurrente). El diseño cuenta llamadas por turno (§5.3).
 - **Máquina anfitriona actual:** Windows 11, Node 24.18 (compatible con OmniRoute: `>=24 <27`), pnpm 12, Docker instalado (el demonio debe estar arrancado para el gateway).
 - **Ecosistema de OmniRoute muy activo** (lanzamientos casi diarios) → se fija versión exacta.
+- **Costo cero (requisito del dueño).** Nada que requiera pago, ni servidores ni suscripciones:
+
+| Pieza | Opción sin costo | Nota |
+|---|---|---|
+| Modelos | Planes gratuitos (OpenRouter `:free`, Groq, NVIDIA NIM, Mistral, Z AI) | Sin tarjeta, salvo que el proveedor la pida |
+| Gateway | OmniRoute autoalojado en la máquina propia (Docker Desktop o `npm i -g omniroute`) | MIT, gratis |
+| Server + BD | Node + SQLite en la máquina propia | Sin hosting |
+| Acceso desde el móvil | Misma red local; fuera de casa, Tailscale (plan personal gratis) o Cloudflare Tunnel (gratis) | Sin abrir puertos |
+| Web | Expo web local; publicación opcional en Cloudflare Pages / GitHub Pages (gratis) | Solo el frontend estático |
+| Móvil | Expo Go / development build local | Publicar en tiendas (Apple 99 USD/año, Google 25 USD) queda **fuera** |
+| Escritorio (fase 2) | Tauri, compilado localmente | Gratis |
+| CI | GitHub Actions (minutos gratis del plan) | Jobs cortos |
+
+Consecuencia: en v1 el "servidor" es el propio PC del dueño. El diseño se mantiene portable (Hono + SQLite → Postgres) por si más adelante aparece un hosting gratuito con contenedores.
 
 ## 5. Diseño del dominio
 
