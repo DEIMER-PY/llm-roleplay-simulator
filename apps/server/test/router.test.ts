@@ -4,8 +4,8 @@ import { createAppRouter } from "../src/router.ts";
 import { testStack } from "./helpers.ts";
 
 function caller(fetch?: typeof globalThis.fetch) {
-  const { hub, runtime, store } = testStack(fetch);
-  return { hub, store, api: createAppRouter(hub, runtime).createCaller({}) };
+  const { hub, runtime, store, speech } = testStack(fetch);
+  return { hub, store, api: createAppRouter(hub, runtime, speech).createCaller({}) };
 }
 
 describe("appRouter", () => {

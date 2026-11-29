@@ -12,6 +12,8 @@ export interface Utterance {
 export interface SpeechEngine {
   speak(text: string, options: SpeechOptions, done: () => void): void;
   stop(): void;
+  /** Optional head start: called as soon as an utterance is queued (e.g. to fetch audio). */
+  prepare?(text: string, options: SpeechOptions): void;
 }
 
 /**
@@ -39,6 +41,7 @@ export class SpeechQueue {
 
   push(utterance: Utterance): void {
     this.items.push(utterance);
+    this.engine.prepare?.(utterance.text, utterance.options);
     this.pump();
   }
 

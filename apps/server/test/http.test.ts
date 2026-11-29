@@ -4,8 +4,8 @@ import { testStack } from "./helpers.ts";
 
 const config = { corsOrigins: ["http://localhost:8081"] };
 const stack = () => {
-  const { hub, runtime } = testStack();
-  return { hub, app: createApp(config, hub, runtime) };
+  const { hub, runtime, speech } = testStack();
+  return { hub, app: createApp(config, hub, runtime, speech) };
 };
 
 describe("HTTP app", () => {

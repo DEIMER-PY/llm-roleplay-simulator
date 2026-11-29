@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { LocalizedTextSchema } from "./language.ts";
+import { GeminiVoiceSchema } from "./speech.ts";
 
 export const ModelRefSchema = z.object({
   kind: z.enum(["combo", "model"]),
@@ -14,6 +15,8 @@ export const VoiceSchema = z.object({
   rate: z.number().min(0.5).max(2).default(1),
   /** Picks a matching system voice; the platform's default when absent or unavailable. */
   gender: z.enum(["female", "male"]).optional(),
+  /** Gemini voice cast for this persona's personality (used when Gemini voices are on). */
+  gemini: GeminiVoiceSchema.optional(),
 });
 export type Voice = z.infer<typeof VoiceSchema>;
 

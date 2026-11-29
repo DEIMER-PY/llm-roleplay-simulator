@@ -101,8 +101,8 @@ describe("introductions and team memory", () => {
   });
 
   it("starts the round from the router", async () => {
-    const { hub, runtime } = testStack();
-    const api = createAppRouter(hub, runtime).createCaller({});
+    const { hub, runtime, speech } = testStack();
+    const api = createAppRouter(hub, runtime, speech).createCaller({});
     const { sessionId } = await api.session.create({
       scenarioId: "project-team",
       language: "en",
@@ -117,8 +117,8 @@ describe("introductions and team memory", () => {
   });
 
   it("lets the user manage the memory through the router", async () => {
-    const { hub, runtime } = testStack();
-    const api = createAppRouter(hub, runtime).createCaller({});
+    const { hub, runtime, speech } = testStack();
+    const api = createAppRouter(hub, runtime, speech).createCaller({});
     const { note } = await api.memory.add({
       scenarioId: "project-team",
       kind: "decision",

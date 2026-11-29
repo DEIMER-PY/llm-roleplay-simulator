@@ -1,4 +1,4 @@
-import { ScenarioDefinitionSchema } from "@sim/contracts";
+import { GEMINI_VOICES, type GeminiVoice, ScenarioDefinitionSchema } from "@sim/contracts";
 import { describe, expect, it } from "vitest";
 import { findScenario, scenarios } from "../src/index.ts";
 
@@ -35,6 +35,18 @@ describe("scenario catalog", () => {
         expect(p.emblem, `${sc.id}/${p.id}`).toBeDefined();
         expect(p.stack?.length, `${sc.id}/${p.id}`).toBeGreaterThan(0);
       }
+    }
+  });
+
+  it("casts a Gemini voice of the persona's gender, never twice in one room", () => {
+    for (const sc of scenarios) {
+      const cast = sc.cast.map((p) => p.voice?.gemini);
+      for (const p of sc.cast) {
+        const g = p.voice?.gemini;
+        expect(g, `${sc.id}/${p.id}`).toBeDefined();
+        expect(GEMINI_VOICES[g as GeminiVoice].gender, `${sc.id}/${p.id}`).toBe(p.voice?.gender);
+      }
+      expect(new Set(cast).size, sc.id).toBe(cast.length);
     }
   });
 

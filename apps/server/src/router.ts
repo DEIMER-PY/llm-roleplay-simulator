@@ -3,6 +3,7 @@ import {
   LlmSettingsPatchSchema,
   MemoryNoteInputSchema,
   ReactionSchema,
+  SpeechSettingsPatchSchema,
   TopicSchema,
 } from "@sim/contracts";
 import { scenarios } from "@sim/scenarios";
@@ -10,6 +11,7 @@ import { initTRPC, TRPCError, tracked } from "@trpc/server";
 import { z } from "zod";
 import { HubError, type SessionHub } from "./hub.ts";
 import type { LlmRuntime } from "./llm-runtime.ts";
+import type { SpeechRuntime } from "./speech-runtime.ts";
 
 const t = initTRPC.context<object>().create();
 
@@ -37,7 +39,7 @@ async function upstream<T>(fn: () => T | Promise<T>): Promise<T> {
   }
 }
 
-export function createAppRouter(hub: SessionHub, runtime: LlmRuntime) {
+export function createAppRouter(hub: SessionHub, runtime: LlmRuntime, speech: SpeechRuntime) {
   return t.router({
     scenarios: t.router({
       list: t.procedure.query(() => scenarios),
@@ -154,6 +156,13 @@ export function createAppRouter(hub: SessionHub, runtime: LlmRuntime) {
       models: t.procedure
         .input(LlmSettingsPatchSchema.optional())
         .mutation(({ input }) => upstream(() => runtime.models(input))),
+    }),
+    /** Gemini voices on or off; the audio itself is served by POST /tts. */
+    speech: t.router({
+      get: t.procedure.query(() => speech.view()),
+      update: t.procedure
+        .input(SpeechSettingsPatchSchema)
+        .mutation(({ input }) => speech.update(input)),
     }),
   });
 }

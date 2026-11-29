@@ -7,4 +7,5 @@ export * from "./metrics.ts";
 export * from "./persona.ts";
 export * from "./providers.ts";
 export * from "./scenario.ts";
+export * from "./speech.ts";
 export * from "./turn.ts";

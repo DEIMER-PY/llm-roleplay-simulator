@@ -1,5 +1,6 @@
 import { SessionHub, type SessionHubDeps } from "../src/hub.ts";
 import { LlmRuntime } from "../src/llm-runtime.ts";
+import { SpeechRuntime } from "../src/speech-runtime.ts";
 import { SessionStore } from "../src/store.ts";
 
 export interface TestStackOptions {
@@ -34,7 +35,8 @@ export function testStack(opts: TestStackOptions | typeof globalThis.fetch = {})
     newId: () => `id-${++id}`,
     pause,
   });
-  return { hub, runtime, store };
+  const speech = new SpeechRuntime(store, { sharedKey: () => runtime.geminiKey(), fetch });
+  return { hub, runtime, store, speech };
 }
 
 export function testHub(): SessionHub {

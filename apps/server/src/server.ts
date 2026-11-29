@@ -4,6 +4,7 @@ import { createApp } from "./app.ts";
 import type { Config } from "./config.ts";
 import { SessionHub } from "./hub.ts";
 import { LlmRuntime } from "./llm-runtime.ts";
+import { SpeechRuntime } from "./speech-runtime.ts";
 import { SessionStore } from "./store.ts";
 
 export interface RunningServer {
@@ -19,6 +20,7 @@ export function startServer(config: Config): Promise<RunningServer> {
     console.log(`[server] closed ${interrupted} call(s) left open by a previous run`);
 
   const runtime = new LlmRuntime(store, config.seed);
+  const speech = new SpeechRuntime(store, { sharedKey: () => runtime.geminiKey() });
   const hub = new SessionHub({
     llm: runtime.llm,
     director: () => runtime.director(),
@@ -31,7 +33,11 @@ export function startServer(config: Config): Promise<RunningServer> {
 
   return new Promise((resolve, reject) => {
     const server = serve(
-      { fetch: createApp(config, hub, runtime).fetch, port: config.port, hostname: config.host },
+      {
+        fetch: createApp(config, hub, runtime, speech).fetch,
+        port: config.port,
+        hostname: config.host,
+      },
       (info) => {
         const url = `http://${config.host}:${info.port}`;
         console.log(`[server] ${url} (llm: ${runtime.mode})`);

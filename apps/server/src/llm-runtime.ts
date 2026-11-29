@@ -77,6 +77,11 @@ export class LlmRuntime {
     return this.settings.aliases[model.id] || model.id;
   }
 
+  /** The configured key when the LLM provider is Gemini (shared with Gemini voices). */
+  geminiKey(): string {
+    return this.settings.provider === "gemini" ? this.settings.apiKey : "";
+  }
+
   reporter(): ModelRef {
     return { kind: "combo", id: REPORTER_MODEL };
   }

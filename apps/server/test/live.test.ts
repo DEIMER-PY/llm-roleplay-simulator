@@ -54,8 +54,8 @@ describe("live calls", () => {
   });
 
   it("interrupts the persona speaking and lets the user talk mid-turn", async () => {
-    const { hub, runtime } = testStack({ mockDelayMs: 15 });
-    const api = createAppRouter(hub, runtime).createCaller({});
+    const { hub, runtime, speech } = testStack({ mockDelayMs: 15 });
+    const api = createAppRouter(hub, runtime, speech).createCaller({});
     const { sessionId } = await api.session.create({ scenarioId: "tech-panel", language: "es" });
     await until(() => hub.state(sessionId).lastSeq >= 3); // decided, started, first words
     expect(await api.session.interrupt({ sessionId })).toEqual({ interrupted: true });
@@ -73,8 +73,8 @@ describe("live calls", () => {
   });
 
   it("changes the topic and sends reactions through the router", async () => {
-    const { hub, runtime, store } = testStack();
-    const api = createAppRouter(hub, runtime).createCaller({});
+    const { hub, runtime, store, speech } = testStack();
+    const api = createAppRouter(hub, runtime, speech).createCaller({});
     const { sessionId } = await api.session.create({ scenarioId: "tech-panel", language: "en" });
     await hub.idle(sessionId);
     await api.session.setTopic({ sessionId, topic: "Hiring plan" });

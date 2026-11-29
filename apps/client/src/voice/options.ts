@@ -1,4 +1,4 @@
-import type { Language, Mood, Voice } from "@sim/contracts";
+import { type GeminiVoice, type Language, MOOD_STYLE, type Mood, type Voice } from "@sim/contracts";
 
 export interface SpeechOptions {
   language: string;
@@ -6,6 +6,27 @@ export interface SpeechOptions {
   rate: number;
   /** Platform voice identifier; absent means the platform's default for the language. */
   voice?: string;
+  /** The persona's Gemini voice and how to deliver this sentence (mood and accent). */
+  gemini?: { voice: GeminiVoice; style: string };
+}
+
+/** Regional accents Gemini is asked for, so the cast keeps its origins. */
+const ACCENT: Record<string, string> = {
+  "es-es": "a Castilian Spanish accent from Spain",
+  "es-mx": "a Mexican Spanish accent",
+  "es-co": "a Colombian Spanish accent",
+  "es-ar": "an Argentine Spanish accent",
+  "es-cl": "a Chilean Spanish accent",
+  "es-pe": "a Peruvian Spanish accent",
+  "en-us": "an American English accent",
+  "en-gb": "a British English accent",
+  "en-au": "an Australian English accent",
+};
+
+/** Delivery for Gemini: the mood, plus the persona's regional accent when it has one. */
+export function geminiStyle(mood: Mood, locale: string): string {
+  const accent = ACCENT[locale.toLowerCase()];
+  return accent ? `${MOOD_STYLE[mood]}, with ${accent}` : MOOD_STYLE[mood];
 }
 
 /** What the platform reports about one installed voice (a subset of expo-speech's). */
@@ -139,10 +160,12 @@ export function speechOptionsFor(
   cast?: CastVoice,
 ): SpeechOptions {
   const p = MOOD_PROSODY[mood];
+  const locale = localeFor(voice, language);
   return {
-    language: localeFor(voice, language),
+    language: locale,
     pitch: clamp((cast?.pitch ?? voice?.pitch ?? 1) * p.pitch),
     rate: clamp((voice?.rate ?? 1) * p.rate),
     ...(cast?.voice ? { voice: cast.voice } : {}),
+    ...(voice?.gemini ? { gemini: { voice: voice.gemini, style: geminiStyle(mood, locale) } } : {}),
   };
 }

@@ -92,6 +92,33 @@ export const UI = {
       accentHint:
         "Elige un color de acento y el tema Personalizado lo usará en botones, enlaces y selecciones.",
     },
+    speech: {
+      title: "Voces",
+      intro:
+        "Elige cómo hablan los personajes. Las voces del sistema son gratis y funcionan sin conexión; las de Gemini dan a cada personaje una voz propia que actúa su emoción.",
+      engines: { system: "Voces del sistema", gemini: "Voces de Gemini" },
+      systemNote:
+        "Usa las voces instaladas en este equipo. En Windows puedes añadir más en Configuración › Hora e idioma › Voz (por ejemplo, Español de México).",
+      geminiNote:
+        "Gratis con una clave de Google AI Studio, con cuota limitada; Google puede usar los datos del plan gratuito para mejorar sus productos. Si la cuota se agota o algo falla, esa frase la dice la voz del sistema.",
+      sharedKey: "Se usa la clave de Gemini que ya configuraste como proveedor de modelos.",
+      apiKey: "Clave de Google AI Studio",
+      getKey: "Conseguir una clave gratis",
+      model: "Modelo de voz",
+      models: {
+        "gemini-3.8-flash-lite-tts": "Flash Lite · rápido",
+        "gemini-3.8-flash-tts": "Flash · más expresivo",
+      },
+      keySaved: (hint: string) => `Clave guardada (${hint}). Déjalo vacío para conservarla.`,
+      sample: "¡Hola! Así sueno cuando algo me entusiasma de verdad.",
+      listen: "Escuchar ejemplo",
+      listening: "Generando…",
+      sampleOk: "La voz de Gemini funciona.",
+      needKey: "Añade una clave para usar las voces de Gemini.",
+      save: "Guardar voces",
+      saving: "Guardando…",
+      saved: "Voces guardadas.",
+    },
     memory: {
       title: "Memoria del equipo",
       hint: "Lo que el equipo recuerda entre reuniones de esta sala: quién es quién, con qué modelo funciona cada uno, quién se encarga de qué y lo que se decidió. Se completa sola al terminar cada reunión.",
@@ -255,6 +282,33 @@ export const UI = {
       accent: "Your colour",
       accentHint:
         "Pick an accent colour and the Custom theme uses it for buttons, links and selections.",
+    },
+    speech: {
+      title: "Voices",
+      intro:
+        "Choose how the characters speak. System voices are free and work offline; Gemini voices give each character a voice of their own that acts out their mood.",
+      engines: { system: "System voices", gemini: "Gemini voices" },
+      systemNote:
+        "Uses the voices installed on this device. On Windows you can add more under Settings › Time & language › Speech.",
+      geminiNote:
+        "Free with a Google AI Studio key, with a limited quota; Google may use free-tier data to improve its products. If the quota runs out or anything fails, that sentence uses the system voice.",
+      sharedKey: "Uses the Gemini key you already set as the model provider.",
+      apiKey: "Google AI Studio key",
+      getKey: "Get a free key",
+      model: "Voice model",
+      models: {
+        "gemini-3.8-flash-lite-tts": "Flash Lite · fast",
+        "gemini-3.8-flash-tts": "Flash · more expressive",
+      },
+      keySaved: (hint: string) => `Key saved (${hint}). Leave empty to keep it.`,
+      sample: "Hi! This is how I sound when something really excites me.",
+      listen: "Play a sample",
+      listening: "Generating…",
+      sampleOk: "The Gemini voice works.",
+      needKey: "Add a key to use Gemini voices.",
+      save: "Save voices",
+      saving: "Saving…",
+      saved: "Voices saved.",
     },
     memory: {
       title: "Team memory",

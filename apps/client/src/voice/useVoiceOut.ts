@@ -1,7 +1,10 @@
 import { type Language, type ScenarioDefinition, speakingBudgetMs } from "@sim/contracts";
 import * as Speech from "expo-speech";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { Platform } from "react-native";
+import { api, apiBaseUrl } from "../api/client.ts";
 import type { RoomTurn } from "../room/reducer.ts";
+import { createGeminiEngine, playInBrowser } from "./gemini.ts";
 import { castVoices, type SystemVoice, speechOptionsFor } from "./options.ts";
 import { type SpeechEngine, SpeechQueue, type Utterance } from "./queue.ts";
 import { splitSentences } from "./sentences.ts";
@@ -20,14 +23,38 @@ const expoEngine: SpeechEngine = {
       done();
     };
     const timer = setTimeout(finish, speakingBudgetMs(text));
-    Speech.speak(text, { ...options, onDone: finish, onStopped: finish, onError: finish });
+    const { gemini: _gemini, ...device } = options;
+    Speech.speak(text, { ...device, onDone: finish, onStopped: finish, onError: finish });
   },
   stop() {
     void Speech.stop();
   },
 };
 
-const queue = new SpeechQueue(expoEngine);
+/** Set from the server's speech settings: Gemini voices on and a key available. */
+let geminiReady = false;
+
+/**
+ * On the web, personas speak with their Gemini voices when those are on (audio comes from
+ * the server, which holds the key); the device voices cover everything else. Native apps
+ * use the device voices only, for now.
+ */
+const engine: SpeechEngine =
+  Platform.OS === "web"
+    ? createGeminiEngine({
+        fallback: expoEngine,
+        enabled: () => geminiReady,
+        fetchAudio: (body) =>
+          fetch(`${apiBaseUrl()}/tts`, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify(body),
+          }),
+        play: playInBrowser,
+      })
+    : expoEngine;
+
+const queue = new SpeechQueue(engine);
 
 /**
  * The installed voices. Browsers fill the list lazily (after their first request), so an
@@ -79,6 +106,18 @@ export function useVoiceOut(
   const spokenRef = useRef(onTurnSpoken);
   spokenRef.current = onTurnSpoken;
   const voices = useSystemVoices();
+  useEffect(() => {
+    let alive = true;
+    api.speech.get
+      .query()
+      .then((s) => {
+        if (alive) geminiReady = s.engine === "gemini" && s.ready;
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
   const cast = useMemo(
     () => castVoices(scenario?.cast ?? [], voices, language),
     [scenario, voices, language],
