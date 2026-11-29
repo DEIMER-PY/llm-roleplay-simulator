@@ -33,6 +33,20 @@ module.exports = {
       from: { path: "^packages/" },
       to: { path: "^apps/" },
     },
+    {
+      name: "client-uses-server-types-only",
+      comment: "the client may import the server's AppRouter type, never server code",
+      severity: "error",
+      from: { path: "^apps/client" },
+      to: { path: "^apps/server", dependencyTypesNot: ["type-only"] },
+    },
+    {
+      name: "client-not-core",
+      comment: "domain logic runs on the server; the client only renders events",
+      severity: "error",
+      from: { path: "^apps/client" },
+      to: { path: "^packages/(core|llm|scenarios)/" },
+    },
     { name: "no-circular", severity: "error", from: {}, to: { circular: true } },
   ],
   options: {

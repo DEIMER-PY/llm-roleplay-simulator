@@ -1,0 +1,83 @@
+import { type SessionEvent, type Speaker, type TurnIntent, USER } from "@sim/contracts";
+
+export interface RoomTurn {
+  id: string;
+  speaker: Speaker;
+  addressing?: Speaker;
+  intent?: TurnIntent;
+  text: string;
+  state: "streaming" | "done" | "error";
+  error?: string;
+}
+
+export interface RoomState {
+  lastSeq: number;
+  turns: RoomTurn[];
+  speaking: Speaker | null;
+  status: "running" | "awaiting_user" | "ended";
+  handRaised: boolean;
+}
+
+export const initialRoom: RoomState = {
+  lastSeq: 0,
+  turns: [],
+  speaking: null,
+  status: "running",
+  handRaised: false,
+};
+
+/** Pure projection of the server's event log into what the room screen renders. */
+export function reduceRoom(state: RoomState, event: SessionEvent): RoomState {
+  if (event.seq <= state.lastSeq) return state; // replayed after a reconnect
+  const s = { ...state, lastSeq: event.seq };
+  switch (event.type) {
+    case "director.decided":
+      return event.decision.nextSpeaker === USER ? { ...s, status: "awaiting_user" } : s;
+    case "turn.started":
+      return {
+        ...s,
+        status: "running",
+        speaking: event.speaker,
+        turns: [
+          ...s.turns,
+          {
+            id: event.turnId,
+            speaker: event.speaker,
+            addressing: event.addressing,
+            intent: event.intent,
+            text: "",
+            state: "streaming",
+          },
+        ],
+      };
+    case "turn.delta":
+      return { ...s, turns: patch(s.turns, event.turnId, (t) => ({ text: t.text + event.text })) };
+    case "turn.ended":
+      return {
+        ...s,
+        speaking: null,
+        turns: patch(s.turns, event.turnId, () =>
+          event.error ? { state: "error", error: event.error } : { state: "done" },
+        ),
+      };
+    case "hand.raised":
+      return { ...s, handRaised: true };
+    case "user.spoke":
+      return {
+        ...s,
+        status: "running",
+        handRaised: false,
+        turns: [...s.turns, { id: event.turnId, speaker: USER, text: event.text, state: "done" }],
+      };
+    case "session.ended":
+      return { ...s, status: "ended", speaking: null };
+  }
+}
+
+function patch(
+  turns: RoomTurn[],
+  id: string,
+  change: (t: RoomTurn) => Partial<RoomTurn>,
+): RoomTurn[] {
+  return turns.map((t) => (t.id === id ? { ...t, ...change(t) } : t));
+}

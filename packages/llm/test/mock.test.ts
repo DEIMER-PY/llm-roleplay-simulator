@@ -28,4 +28,38 @@ describe("createMockLlm", () => {
     expect(text).toMatch(/[A-Za-z]/);
     expect(text).not.toMatch(/ñ|¿/);
   });
+
+  it("opens the conversation when nobody has spoken yet", async () => {
+    const stream = createMockLlm({ delayMs: 0 }).streamText({
+      model,
+      messages: [{ role: "system", content: "Responde exclusivamente en español." }],
+    });
+    expect((await drain(stream)).join("")).toMatch(/Empecemos/);
+  });
+
+  it("addresses the human participant directly instead of by label", async () => {
+    const stream = createMockLlm({ delayMs: 0 }).streamText({
+      model,
+      messages: [
+        { role: "system", content: "Responde exclusivamente en español." },
+        { role: "user", content: "Usuario: Tengo experiencia" },
+      ],
+    });
+    expect((await drain(stream)).join("")).not.toMatch(/Usuario/);
+  });
+
+  it("varies its lines across consecutive calls", async () => {
+    const llm = createMockLlm({ delayMs: 0 });
+    const call = () =>
+      drain(
+        llm.streamText({
+          model,
+          messages: [
+            { role: "system", content: "Responde exclusivamente en español." },
+            { role: "user", content: "Pablo: ¿Qué opinas?" },
+          ],
+        }),
+      ).then((c) => c.join(""));
+    expect(await call()).not.toBe(await call());
+  });
 });
