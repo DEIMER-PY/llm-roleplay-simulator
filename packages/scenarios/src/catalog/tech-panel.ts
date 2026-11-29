@@ -24,6 +24,7 @@ export const techPanel = {
       model: { kind: "combo", id: "persona-reasoning" },
       voice: { locale: "es-CO", pitch: 1, rate: 1.05 },
       color: "#e4572e",
+      avatar: { skin: 2, hair: "long", hairColor: "#3b2a20", accessory: "glasses" },
     },
     {
       id: "product-manager",
@@ -38,6 +39,7 @@ export const techPanel = {
       model: { kind: "combo", id: "persona-fast" },
       voice: { locale: "es-MX", pitch: 0.9, rate: 1 },
       color: "#17bebb",
+      avatar: { skin: 3, hair: "short", hairColor: "#1f1a17", accessory: "beard" },
     },
     {
       id: "hr",
@@ -52,6 +54,7 @@ export const techPanel = {
       model: { kind: "combo", id: "persona-fast" },
       voice: { locale: "es-ES", pitch: 1.15, rate: 1 },
       color: "#76b041",
+      avatar: { skin: 1, hair: "curly", hairColor: "#7a4a2a", accessory: "earrings" },
     },
     {
       id: "cfo",
@@ -66,6 +69,7 @@ export const techPanel = {
       model: { kind: "combo", id: "persona-reasoning" },
       voice: { locale: "es-AR", pitch: 0.8, rate: 0.95 },
       color: "#ffc914",
+      avatar: { skin: 0, hair: "bald", hairColor: "#9a9a9a", accessory: "glasses" },
     },
   ],
 } as const;

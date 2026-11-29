@@ -1,3 +1,4 @@
+import type { Mood } from "@sim/contracts";
 import { type ChatMessage, type LlmPort, type LlmStream, REPORT_COPY } from "@sim/core";
 
 export interface MockOptions {
@@ -9,42 +10,63 @@ export interface MockOptions {
 
 type Lang = "es" | "en";
 
-const OPENING: Record<Lang, string[]> = {
+/** A canned line and the mood the persona says it with (drives the avatar in demo mode). */
+type Line = readonly [Mood, string];
+
+const OPENING: Record<Lang, Line[]> = {
   es: [
-    "Bienvenidos. Empecemos por el contexto: ¿cuál es el problema que queremos resolver?",
-    "Gracias por estar aquí. Empecemos: cuéntennos su punto de partida.",
+    [
+      "happy",
+      "Bienvenidos. Empecemos por el contexto: ¿cuál es el problema que queremos resolver?",
+    ],
+    ["neutral", "Gracias por estar aquí. Empecemos: cuéntennos su punto de partida."],
   ],
   en: [
-    "Welcome, everyone. Let's start with the context: what problem are we solving?",
-    "Thanks for joining. Let's start: tell us where you're coming from.",
+    ["happy", "Welcome, everyone. Let's start with the context: what problem are we solving?"],
+    ["neutral", "Thanks for joining. Let's start: tell us where you're coming from."],
   ],
 };
 
-const TO_PERSONA: Record<Lang, string[]> = {
+const TOPIC: Record<Lang, Line[]> = {
   es: [
-    "{to}, me interesa lo que dices, pero quiero ver un ejemplo concreto.",
-    "Buen punto, {to}. Aun así, ¿cómo lo medirías en producción?",
-    "No estoy del todo de acuerdo, {to}; el riesgo me parece mayor.",
-    "{to}, ¿podrías profundizar un poco más en eso?",
+    ["happy", "Perfecto, hoy hablamos de «{topic}». ¿Qué es lo primero que deberíamos aclarar?"],
+    ["thinking", "Sobre «{topic}», yo empezaría por los riesgos. ¿Qué opinan?"],
   ],
   en: [
-    "{to}, that's interesting, but I'd like a concrete example.",
-    "Good point, {to}. Still, how would you measure it in production?",
-    "I don't fully agree, {to}; the risk looks bigger to me.",
-    "{to}, could you go a bit deeper on that?",
+    ["happy", 'Great, today we\'re talking about "{topic}". What should we clarify first?'],
+    ["thinking", 'On "{topic}", I\'d start with the risks. What do you think?'],
   ],
 };
 
-const TO_USER: Record<Lang, string[]> = {
+const TO_PERSONA: Record<Lang, Line[]> = {
   es: [
-    "Gracias por tu respuesta. ¿Puedes darme un ejemplo concreto de tu experiencia?",
-    "Interesante. ¿Qué harías distinto si tuvieras la mitad del presupuesto?",
-    "Entiendo. ¿Cómo medirías si eso funcionó?",
+    ["thinking", "{to}, me interesa lo que dices, pero quiero ver un ejemplo concreto."],
+    ["skeptical", "Buen punto, {to}. Aun así, ¿cómo lo medirías en producción?"],
+    ["concerned", "No estoy del todo de acuerdo, {to}; el riesgo me parece mayor."],
+    ["surprised", "¡Vaya, {to}! No lo había visto así. ¿Podrías profundizar?"],
+    ["amused", "Ja, {to}, eso me recuerda a mi primer proyecto. Sigue, sigue."],
+    ["annoyed", "{to}, con todo respeto, eso ya lo discutimos y no funcionó."],
   ],
   en: [
-    "Thanks for your answer. Can you give me a concrete example from your experience?",
-    "Interesting. What would you do differently with half the budget?",
-    "I see. How would you measure whether that worked?",
+    ["thinking", "{to}, that's interesting, but I'd like a concrete example."],
+    ["skeptical", "Good point, {to}. Still, how would you measure it in production?"],
+    ["concerned", "I don't fully agree, {to}; the risk looks bigger to me."],
+    ["surprised", "Wow, {to}! I hadn't seen it that way. Could you go deeper?"],
+    ["amused", "Ha, {to}, that reminds me of my first project. Go on."],
+    ["annoyed", "{to}, with respect, we already tried that and it didn't work."],
+  ],
+};
+
+const TO_USER: Record<Lang, Line[]> = {
+  es: [
+    ["happy", "Gracias por tu respuesta. ¿Puedes darme un ejemplo concreto de tu experiencia?"],
+    ["thinking", "Interesante. ¿Qué harías distinto si tuvieras la mitad del presupuesto?"],
+    ["skeptical", "Entiendo. ¿Cómo medirías si eso funcionó?"],
+  ],
+  en: [
+    ["happy", "Thanks for your answer. Can you give me a concrete example from your experience?"],
+    ["thinking", "Interesting. What would you do differently with half the budget?"],
+    ["skeptical", "I see. How would you measure whether that worked?"],
   ],
 };
 
@@ -60,18 +82,19 @@ export function createMockLlm(opts: MockOptions = {}): LlmPort {
   const pick = (n: number) => (opts.random ? Math.floor(opts.random() * n) % n : counter++ % n);
 
   return {
-    streamText({ model, messages }): LlmStream {
+    streamText({ model, messages, signal }): LlmStream {
       const started = Date.now();
       const system = messages.find((m) => m.role === "system")?.content ?? "";
       const lang: Lang = system.includes("Respond exclusively in English.") ? "en" : "es";
       const line = system.startsWith(REPORT_COPY[lang].system)
         ? mockReport(lang, messages)
-        : reply(lang, lastSpeaker(messages), pick);
+        : reply(lang, messages, pick);
       const words = line.split(/(?<= )/);
 
       async function* gen(): AsyncGenerator<string> {
         for (const word of words) {
           if (delayMs > 0) await new Promise((r) => setTimeout(r, delayMs));
+          if (signal?.aborted) return;
           yield word;
         }
       }
@@ -86,9 +109,21 @@ export function createMockLlm(opts: MockOptions = {}): LlmPort {
   };
 }
 
-function reply(lang: Lang, to: string | undefined, pick: (n: number) => number): string {
-  const pool = !to ? OPENING[lang] : USER_LABELS.has(to) ? TO_USER[lang] : TO_PERSONA[lang];
-  return (pool[pick(pool.length)] ?? pool[0] ?? "").replace("{to}", to ?? "");
+function reply(lang: Lang, messages: ChatMessage[], pick: (n: number) => number): string {
+  const system = messages.find((m) => m.role === "system")?.content ?? "";
+  const topic = system.match(/^(?:Tema de hoy|Today's topic): (.+)$/m)?.[1]?.trim();
+  const said = messages.filter((m) => m.role === "assistant").map((m) => m.content);
+  const to = lastSpeaker(messages);
+  const pool =
+    topic && !said.some((text) => text.includes(topic))
+      ? TOPIC[lang]
+      : !to
+        ? OPENING[lang]
+        : USER_LABELS.has(to)
+          ? TO_USER[lang]
+          : TO_PERSONA[lang];
+  const [mood, line] = pool[pick(pool.length)] ?? pool[0] ?? (["neutral", ""] as const);
+  return `[[mood:${mood}]] ${line.replace("{to}", to ?? "").replace("{topic}", topic ?? "")}`;
 }
 
 const REPORT_TEXT: Record<Lang, { title: string; turns: string; note: string }> = {

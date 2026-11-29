@@ -82,3 +82,55 @@ describe("createMockLlm", () => {
     expect(text).not.toMatch(/Judge|Model/);
   });
 });
+
+describe("createMockLlm live features", () => {
+  const persona = (system: string, user = "Pablo: ¿Qué opinas?") =>
+    createMockLlm({ delayMs: 0 }).streamText({
+      model,
+      messages: [
+        { role: "system", content: `${system}\n\nResponde exclusivamente en español.` },
+        { role: "user", content: user },
+      ],
+    });
+
+  it("starts persona replies with a valid mood tag", async () => {
+    const text = (await drain(persona("Tu personaje: Lucía"))).join("");
+    expect(text).toMatch(
+      /^\[\[mood:(neutral|happy|amused|thinking|skeptical|surprised|concerned|annoyed)\]\] \S/,
+    );
+  });
+
+  it("brings up today's topic the first time it speaks", async () => {
+    const text = (await drain(persona("Tema de hoy: IA en salud"))).join("");
+    expect(text).toContain("IA en salud");
+  });
+
+  it("stops streaming once aborted", async () => {
+    const controller = new AbortController();
+    const stream = createMockLlm({ delayMs: 1 }).streamText({
+      model,
+      messages: [{ role: "system", content: "Responde exclusivamente en español." }],
+      signal: controller.signal,
+    });
+    const chunks: string[] = [];
+    for await (const chunk of stream.textStream) {
+      chunks.push(chunk);
+      if (chunks.length === 2) controller.abort();
+    }
+    expect(chunks).toHaveLength(2);
+  });
+
+  it("does not tag reports", async () => {
+    const stream = createMockLlm({ delayMs: 0 }).streamText({
+      model,
+      messages: [
+        {
+          role: "system",
+          content: `${REPORT_COPY.es.system}\n\nResponde exclusivamente en español.`,
+        },
+        { role: "user", content: "Tarea\n\nTranscripción:\nA: hola" },
+      ],
+    });
+    expect((await drain(stream)).join("")).not.toContain("[[mood:");
+  });
+});

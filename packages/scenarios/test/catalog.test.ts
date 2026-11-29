@@ -14,7 +14,7 @@ describe("scenario catalog", () => {
 
   it("covers every scenario kind", () => {
     expect(new Set(scenarios.map((s) => s.kind))).toEqual(
-      new Set(["panel", "debate", "immersion", "benchmark"]),
+      new Set(["panel", "debate", "immersion", "benchmark", "meeting"]),
     );
   });
 
@@ -27,6 +27,19 @@ describe("scenario catalog", () => {
       expect(s.cast.every((p) => p.model.kind === "model")).toBe(true);
       expect(new Set(s.cast.map((p) => p.model.id)).size).toBe(s.cast.length);
     }
+  });
+
+  it("gives every persona an explicit, distinct avatar within its scenario", () => {
+    for (const s of scenarios) {
+      expect(s.cast.every((p) => p.avatar?.hair && p.avatar.skin !== undefined)).toBe(true);
+      const looks = s.cast.map((p) => JSON.stringify(p.avatar));
+      expect(new Set(looks).size).toBe(looks.length);
+    }
+  });
+
+  it("asks for the agenda in the open meeting", () => {
+    const meeting = findScenario("open-meeting");
+    expect(meeting).toMatchObject({ kind: "meeting", report: "minutes", topicRequired: true });
   });
 
   it("finds by id", () => {

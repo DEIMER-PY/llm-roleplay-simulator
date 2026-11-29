@@ -26,6 +26,7 @@ export const incidentBenchmark = {
       model: { kind: "model", id: "nvidia/nemotron-3.5-lightning:free" },
       voice: { locale: "en-US", pitch: 1, rate: 1 },
       color: "#76b900",
+      avatar: { skin: 5, hair: "short", hairColor: "#0b0b0b", accessory: "glasses" },
     },
     {
       id: "gpt-oss",
@@ -35,6 +36,7 @@ export const incidentBenchmark = {
       model: { kind: "model", id: "openai/gpt-oss-120b" },
       voice: { locale: "en-GB", pitch: 0.9, rate: 1 },
       color: "#10a37f",
+      avatar: { skin: 2, hair: "bob", hairColor: "#3a2a1a", accessory: "none" },
     },
     {
       id: "gemma",
@@ -44,6 +46,7 @@ export const incidentBenchmark = {
       model: { kind: "model", id: "google/gemma-4-31b-it:free" },
       voice: { locale: "en-AU", pitch: 1.1, rate: 1 },
       color: "#4285f4",
+      avatar: { skin: 1, hair: "long", hairColor: "#e0b25e", accessory: "earrings" },
     },
   ],
 } as const;

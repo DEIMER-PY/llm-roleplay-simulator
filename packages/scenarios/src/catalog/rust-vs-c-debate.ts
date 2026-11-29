@@ -27,6 +27,7 @@ export const rustVsCDebate = {
       model: { kind: "combo", id: "persona-fast" },
       voice: { locale: "es-ES", pitch: 1.1, rate: 1.05 },
       color: "#8e7dbe",
+      avatar: { skin: 1, hair: "bob", hairColor: "#2b1b14", accessory: "earrings" },
     },
     {
       id: "rust-advocate",
@@ -41,6 +42,7 @@ export const rustVsCDebate = {
       model: { kind: "combo", id: "persona-reasoning" },
       voice: { locale: "es-CO", pitch: 1, rate: 1.1 },
       color: "#e4572e",
+      avatar: { skin: 3, hair: "curly", hairColor: "#120d0b", accessory: "none" },
     },
     {
       id: "c-veteran",
@@ -55,6 +57,7 @@ export const rustVsCDebate = {
       model: { kind: "combo", id: "persona-reasoning" },
       voice: { locale: "es-AR", pitch: 0.9, rate: 0.95 },
       color: "#2e86ab",
+      avatar: { skin: 2, hair: "bun", hairColor: "#b9b4ad", accessory: "glasses" },
     },
   ],
 } as const;

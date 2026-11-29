@@ -25,6 +25,7 @@ export const officeChaos = {
       model: { kind: "combo", id: "persona-fast" },
       voice: { locale: "es-CO", pitch: 1, rate: 1.15 },
       color: "#f4a259",
+      avatar: { skin: 3, hair: "short", hairColor: "#1a1210", accessory: "beard" },
     },
     {
       id: "cdmx",
@@ -40,6 +41,7 @@ export const officeChaos = {
       model: { kind: "combo", id: "persona-fast" },
       voice: { locale: "es-MX", pitch: 1.15, rate: 1.2 },
       color: "#bc4b51",
+      avatar: { skin: 4, hair: "long", hairColor: "#0f0b0a", accessory: "earrings" },
     },
     {
       id: "london",
@@ -55,6 +57,7 @@ export const officeChaos = {
       model: { kind: "combo", id: "persona-reasoning" },
       voice: { locale: "en-GB", pitch: 0.95, rate: 0.95 },
       color: "#5b8e7d",
+      avatar: { skin: 0, hair: "short", hairColor: "#c48a3a", accessory: "none" },
     },
   ],
 } as const;
