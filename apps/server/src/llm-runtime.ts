@@ -72,6 +72,11 @@ export class LlmRuntime {
       : { policy: new LlmDirector(this.llm, { kind: "combo", id: DIRECTOR_MODEL }), source: "llm" };
   }
 
+  /** The concrete model a scenario model ref resolves to with the current aliases. */
+  modelLabel(model: ModelRef): string {
+    return this.settings.aliases[model.id] || model.id;
+  }
+
   reporter(): ModelRef {
     return { kind: "combo", id: REPORTER_MODEL };
   }

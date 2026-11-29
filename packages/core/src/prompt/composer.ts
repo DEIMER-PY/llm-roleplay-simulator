@@ -17,6 +17,8 @@ interface Copy {
   liveRules: string;
   scenario: string;
   topic: string;
+  memory: string;
+  model: string;
   you: string;
   role: string;
   tone: string;
@@ -41,6 +43,8 @@ export const COPY: Record<Language, Copy> = {
       "Es una reunión en vivo: nombra a quien respondes, reacciona a la idea concreta que dijo, no repitas lo que ya se dijo, usa tus muletillas con moderación y no pases de 3 frases salvo que tu extensión lo permita. Si el usuario propone un tema nuevo o redirige la charla, adóptalo con naturalidad. Si te interrumpieron, puedes reaccionar a ello.",
     scenario: "Escenario",
     topic: "Tema de hoy",
+    memory: "Memoria del equipo (reuniones anteriores)",
+    model: "Funcionas con el modelo",
     you: "Tu personaje",
     role: "Rol",
     tone: "Tono",
@@ -63,6 +67,8 @@ export const COPY: Record<Language, Copy> = {
       follow_up: "Profundiza en la respuesta anterior.",
       yield_to_user: "Cede la palabra.",
       close: "Cierra la sesión con una conclusión breve.",
+      introduce:
+        "Preséntate al equipo: tu nombre, el modelo con el que funcionas, tus fortalezas y el rol que te gustaría asumir (puedes proponer otro distinto al tuyo si encaja mejor).",
     },
     addressing: "Dirígete a",
   },
@@ -73,6 +79,8 @@ export const COPY: Record<Language, Copy> = {
       "This is a live meeting: name who you are answering, react to the specific idea they said, don't repeat what was already said, use your verbal quirks sparingly and stay within 3 sentences unless your length allows more. If the user proposes a new topic or steers the talk, follow it naturally. If you were interrupted, you may react to it.",
     scenario: "Scenario",
     topic: "Today's topic",
+    memory: "Team memory (previous meetings)",
+    model: "You run on the model",
     you: "Your character",
     role: "Role",
     tone: "Tone",
@@ -95,6 +103,8 @@ export const COPY: Record<Language, Copy> = {
       follow_up: "Dig deeper into the previous answer.",
       yield_to_user: "Hand the floor over.",
       close: "Close the session with a brief conclusion.",
+      introduce:
+        "Introduce yourself to the team: your name, the model you run on, your strengths and the role you would like to take on (you may propose a different one if it fits better).",
     },
     addressing: "Address",
   },
@@ -111,6 +121,10 @@ export interface ComposePromptInput {
   topic?: string;
   /** The user's latest reaction, shown to this speaker only. */
   reaction?: Reaction;
+  /** What the team remembers from previous meetings of this scenario. */
+  memory?: readonly string[];
+  /** The concrete model behind this persona, when it may say it (introductions, benchmarks). */
+  modelLabel?: string;
 }
 
 export function composePrompt(input: ComposePromptInput): ChatMessage[] {
@@ -123,6 +137,8 @@ export function composePrompt(input: ComposePromptInput): ChatMessage[] {
     maxTranscriptTurns = 20,
     topic,
     reaction,
+    memory = [],
+    modelLabel,
   } = input;
   const copy = COPY[language];
   const nameOf = (s: Speaker) => speakerName(scenario, language, s);
@@ -136,6 +152,7 @@ export function composePrompt(input: ComposePromptInput): ChatMessage[] {
     t.register && `${copy.register}: ${t.register}`,
     t.stance && `${copy.stance}: ${t.stance}`,
     t.quirks?.length && `${copy.quirks}: ${t.quirks.join(", ")}`,
+    modelLabel && `${copy.model}: ${modelLabel}`,
   ].filter(Boolean);
 
   const turnLine = [
@@ -149,6 +166,7 @@ export function composePrompt(input: ComposePromptInput): ChatMessage[] {
     `${copy.rules} ${copy.liveRules}`,
     `${copy.scenario}: ${scenario.title[language]}\n${scenario.premise[language]}`,
     topic && `${copy.topic}: ${topic}`,
+    memory.length > 0 && `${copy.memory}:\n${memory.map((m) => `- ${m}`).join("\n")}`,
     personaLines.join("\n"),
     copy.language,
     copy.moodRule,

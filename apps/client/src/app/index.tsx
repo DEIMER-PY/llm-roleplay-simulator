@@ -19,6 +19,7 @@ import { avatarTraits } from "../avatar/traits.ts";
 import { Stage } from "../call/Stage.tsx";
 import { buildSeats } from "../call/seats.ts";
 import { initialRoom } from "../room/reducer.ts";
+import { MemoryPanel } from "../shell/MemoryPanel.tsx";
 import { Sidebar } from "../shell/Sidebar.tsx";
 import { useLanguage } from "../ui/LanguageContext.tsx";
 import { font, radius, space, studio, type Theme, type, useTheme } from "../ui/theme.ts";
@@ -174,6 +175,10 @@ export default function Lobby() {
             </Pressable>
             {joinError ? <Text style={s.error}>{joinError}</Text> : null}
           </View>
+
+          {selected.kind === "meeting" ? (
+            <MemoryPanel key={selected.id} scenarioId={selected.id} t={t} />
+          ) : null}
 
           <Text style={s.section}>{t.whoIsHere}</Text>
           <View style={s.cast}>

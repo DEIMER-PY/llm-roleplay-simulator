@@ -11,6 +11,7 @@ export const ProviderIdSchema = z.enum([
   "groq",
   "nvidia",
   "mistral",
+  "gemini",
   "custom",
 ]);
 export type ProviderId = z.infer<typeof ProviderIdSchema>;
@@ -59,6 +60,13 @@ export const PROVIDER_PRESETS: readonly ProviderPreset[] = [
     label: "Mistral",
     baseURL: "https://api.mistral.ai/v1",
     keyUrl: "https://console.mistral.ai/api-keys",
+    needsKey: true,
+  },
+  {
+    id: "gemini",
+    label: "Google Gemini",
+    baseURL: "https://generativelanguage.googleapis.com/v1beta/openai",
+    keyUrl: "https://aistudio.google.com/apikey",
     needsKey: true,
   },
   { id: "custom", label: "Custom", baseURL: "", keyUrl: "", needsKey: false },

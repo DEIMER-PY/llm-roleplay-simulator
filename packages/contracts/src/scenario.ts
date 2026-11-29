@@ -23,7 +23,7 @@ export const ScenarioDefinitionSchema = z.object({
   cast: z
     .array(PersonaDefinitionSchema)
     .min(2)
-    .max(6)
+    .max(8)
     .superRefine((cast, ctx) => {
       const seen = new Set<string>();
       for (const p of cast) {

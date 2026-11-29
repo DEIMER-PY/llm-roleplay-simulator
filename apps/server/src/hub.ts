@@ -1,5 +1,8 @@
 import {
   type Language,
+  MEMORY_PROMPT_MAX,
+  type MemoryNote,
+  type MemoryNoteInput,
   type ModelRef,
   type Reaction,
   type ScenarioDefinition,
@@ -10,11 +13,15 @@ import {
 } from "@sim/contracts";
 import {
   type Clock,
+  collectText,
+  composeMemoryPrompt,
   HeuristicDirector,
   type IdFactory,
   type LlmPort,
   NotUsersTurnError,
+  parseMemoryNotes,
   ResilientDirector,
+  type Round,
   SessionEngine,
   type SessionStatus,
 } from "@sim/core";
@@ -43,6 +50,8 @@ export interface SessionHubDeps {
   store: SessionStorePort;
   clock: Clock;
   newId: IdFactory;
+  /** The concrete model behind a scenario model ref, for introductions. */
+  modelLabel?: (model: ModelRef) => string;
   /** Waits between turns; injectable so tests do not sleep. */
   pause?: (ms: number) => Promise<void>;
 }
@@ -89,6 +98,8 @@ interface LiveSession {
  */
 export class SessionHub {
   private readonly live = new Map<string, LiveSession>();
+  /** Team memory being extracted from sessions that just ended. */
+  private readonly memorizing = new Map<string, Promise<void>>();
 
   constructor(private readonly deps: SessionHubDeps) {}
 
@@ -127,6 +138,7 @@ export class SessionHub {
               transcript: engine.transcript,
               report: engine.report,
             });
+            this.remember(sessionId, scenario, language, engine.transcript);
             // From now on the store serves it; live subscribers keep their own reference.
             this.live.delete(sessionId);
           }
@@ -137,6 +149,11 @@ export class SessionHub {
       clock,
       newId: this.deps.newId,
       reporter: this.deps.reporter?.(),
+      memory: store
+        .memory(scenarioId, MEMORY_PROMPT_MAX)
+        .reverse()
+        .map((n) => n.text),
+      modelLabel: this.deps.modelLabel,
     });
     const session: LiveSession = {
       scenario,
@@ -227,6 +244,33 @@ export class SessionHub {
     return interrupted;
   }
 
+  /** Runs a round the director stays out of (introductions). */
+  startRound(sessionId: string, round: Round): void {
+    const r = this.getLive(sessionId);
+    r.engine.startRound(round);
+    this.resume(r);
+  }
+
+  /** The scenario's team memory, newest first. */
+  memory(scenarioId: string): MemoryNote[] {
+    this.scenario(scenarioId);
+    return this.deps.store.memory(scenarioId);
+  }
+
+  addMemory(scenarioId: string, note: MemoryNoteInput): MemoryNote | undefined {
+    this.scenario(scenarioId);
+    return this.storeNotes(scenarioId, [note])[0];
+  }
+
+  removeMemory(id: string): void {
+    if (!this.deps.store.removeMemory(id)) throw new HubError("NOT_FOUND", `unknown note: ${id}`);
+  }
+
+  clearMemory(scenarioId: string): number {
+    this.scenario(scenarioId);
+    return this.deps.store.clearMemory(scenarioId);
+  }
+
   react(sessionId: string, reaction: Reaction): void {
     this.getLive(sessionId).engine.react(reaction);
   }
@@ -259,15 +303,15 @@ export class SessionHub {
       console.error("[session] end failed", err);
     });
     r.running = Promise.all([r.running, ending]).then(() => undefined);
-    return r.running;
+    return r.running.then(() => this.memorizing.get(sessionId));
   }
 
   /** Resolves once the session has stopped generating (waiting for the user or ended). */
   idle(sessionId: string): Promise<void> {
     const r = this.live.get(sessionId);
-    if (r) return r.running;
+    if (r) return r.running.then(() => this.memorizing.get(sessionId));
     this.state(sessionId); // NOT_FOUND for unknown ids
-    return Promise.resolve();
+    return this.memorizing.get(sessionId) ?? Promise.resolve();
   }
 
   /** Replays events with seq > afterSeq, then follows live ones until aborted or ended. */
@@ -298,6 +342,48 @@ export class SessionHub {
         signal?.addEventListener("abort", () => resolve(), { once: true });
       });
     }
+  }
+
+  private scenario(scenarioId: string): ScenarioDefinition {
+    const scenario = findScenario(scenarioId);
+    if (!scenario) throw new HubError("NOT_FOUND", `unknown scenario: ${scenarioId}`);
+    return scenario;
+  }
+
+  private storeNotes(scenarioId: string, notes: readonly MemoryNoteInput[]): MemoryNote[] {
+    return this.deps.store.addMemory(scenarioId, notes, {
+      createdAt: this.deps.clock.now(),
+      newId: this.deps.newId,
+    });
+  }
+
+  /**
+   * After a meeting, the report model writes down what the team should remember (who is
+   * who, who owns what, decisions). Best effort: a failure only loses the notes.
+   */
+  private remember(
+    sessionId: string,
+    scenario: ScenarioDefinition,
+    language: Language,
+    transcript: readonly Turn[],
+  ): void {
+    const model = this.deps.reporter?.();
+    if (!model || scenario.kind !== "meeting" || !transcript.some((t) => t.speaker !== "user")) {
+      return;
+    }
+    const known = this.deps.store.memory(scenario.id, MEMORY_PROMPT_MAX).map((n) => n.text);
+    const job = collectText(
+      this.deps.llm.streamText({
+        model,
+        messages: composeMemoryPrompt({ scenario, language, transcript, known }),
+      }),
+    )
+      .then((reply) => {
+        this.storeNotes(scenario.id, parseMemoryNotes(reply));
+      })
+      .catch((err: unknown) => console.error("[memory] extraction failed", err))
+      .finally(() => this.memorizing.delete(sessionId));
+    this.memorizing.set(sessionId, job);
   }
 
   private getLive(sessionId: string): LiveSession {

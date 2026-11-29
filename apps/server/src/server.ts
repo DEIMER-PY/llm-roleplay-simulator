@@ -23,6 +23,7 @@ export function startServer(config: Config): Promise<RunningServer> {
     llm: runtime.llm,
     director: () => runtime.director(),
     reporter: () => runtime.reporter(),
+    modelLabel: (model) => runtime.modelLabel(model),
     store,
     clock: { now: () => Date.now() },
     newId: randomUUID,

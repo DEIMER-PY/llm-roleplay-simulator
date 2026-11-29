@@ -194,6 +194,17 @@ export default function CallRoom() {
       },
     });
   }
+  if (userRole === "participant" && live) {
+    controls.push({
+      key: "intro",
+      icon: "people-outline",
+      label: t.controls.intro,
+      onPress: () => {
+        stopSpeaking();
+        void session.introductions();
+      },
+    });
+  }
   if (userRole === "audience") {
     controls.push({
       key: "hand",

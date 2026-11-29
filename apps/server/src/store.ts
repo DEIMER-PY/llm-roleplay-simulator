@@ -3,6 +3,9 @@ import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import {
   type Language,
+  type MemoryNote,
+  type MemoryNoteInput,
+  MemoryNoteSchema,
   type SessionEvent,
   SessionEventSchema,
   type SessionSummary,
@@ -36,7 +39,35 @@ const SCHEMA = `
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS memory (
+    id          TEXT PRIMARY KEY,
+    scenario_id TEXT NOT NULL,
+    kind        TEXT NOT NULL,
+    text        TEXT NOT NULL,
+    norm        TEXT NOT NULL,
+    created_at  INTEGER NOT NULL,
+    UNIQUE (scenario_id, norm)
+  );
 `;
+
+/** Same note regardless of case, accents, spacing or a final period. */
+const normalizeNote = (text: string) =>
+  text
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .replace(/[.!\s]+$/, "")
+    .trim();
+
+const toNote = (r: Record<string, unknown>): MemoryNote =>
+  MemoryNoteSchema.parse({
+    id: r.id,
+    scenarioId: r.scenario_id,
+    kind: r.kind,
+    text: r.text,
+    createdAt: Number(r.created_at),
+  });
 
 const SUMMARY = `
   SELECT s.id, s.scenario_id, s.language, s.status, s.created_at, s.ended_at,
@@ -158,6 +189,49 @@ export class SessionStore implements SessionStorePort {
         "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
       )
       .run(key, JSON.stringify(value));
+  }
+
+  addMemory(
+    scenarioId: string,
+    notes: readonly MemoryNoteInput[],
+    stamp: { createdAt: number; newId: () => string },
+  ): MemoryNote[] {
+    const insert = this.db.prepare(
+      "INSERT OR IGNORE INTO memory (id, scenario_id, kind, text, norm, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+    );
+    const added: MemoryNote[] = [];
+    for (const n of notes) {
+      const note = { id: stamp.newId(), scenarioId, ...n, createdAt: stamp.createdAt };
+      const changes = insert.run(
+        note.id,
+        scenarioId,
+        n.kind,
+        n.text,
+        normalizeNote(n.text),
+        stamp.createdAt,
+      ).changes;
+      if (changes > 0) added.push(note);
+    }
+    return added;
+  }
+
+  memory(scenarioId: string, limit = 200): MemoryNote[] {
+    return this.db
+      .prepare(
+        "SELECT * FROM memory WHERE scenario_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?",
+      )
+      .all(scenarioId, limit)
+      .map(toNote);
+  }
+
+  removeMemory(id: string): boolean {
+    return this.db.prepare("DELETE FROM memory WHERE id = ?").run(id).changes > 0;
+  }
+
+  clearMemory(scenarioId: string): number {
+    return Number(
+      this.db.prepare("DELETE FROM memory WHERE scenario_id = ?").run(scenarioId).changes,
+    );
   }
 
   close() {

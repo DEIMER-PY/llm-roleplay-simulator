@@ -13,6 +13,8 @@ export const TurnIntentSchema = z.enum([
   "follow_up",
   "yield_to_user",
   "close",
+  /** Introductions round: name, model, strengths and preferred role. */
+  "introduce",
 ]);
 export type TurnIntent = z.infer<typeof TurnIntentSchema>;
 

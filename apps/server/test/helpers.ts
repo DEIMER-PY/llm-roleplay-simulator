@@ -28,6 +28,7 @@ export function testStack(opts: TestStackOptions | typeof globalThis.fetch = {})
     llm: runtime.llm,
     director: () => runtime.director(),
     reporter: () => runtime.reporter(),
+    modelLabel: (model) => runtime.modelLabel(model),
     store,
     clock: { now: () => Date.now() },
     newId: () => `id-${++id}`,

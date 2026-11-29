@@ -42,6 +42,21 @@ describe("scenario catalog", () => {
     expect(meeting).toMatchObject({ kind: "meeting", report: "minutes", topicRequired: true });
   });
 
+  it("staffs the project team with every role the user orchestrates", () => {
+    const team = findScenario("project-team");
+    expect(team).toMatchObject({ kind: "meeting", userRole: "participant", topicRequired: true });
+    const roles = team?.cast.map((p) => p.role.en.split(":")[0]);
+    expect(roles).toEqual([
+      "Backend",
+      "Frontend",
+      "Data",
+      "QA",
+      "Quality reviewer",
+      "DevOps",
+      "AI",
+    ]);
+  });
+
   it("finds by id", () => {
     expect(findScenario("tech-panel")?.kind).toBe("panel");
     expect(findScenario("nope")).toBeUndefined();

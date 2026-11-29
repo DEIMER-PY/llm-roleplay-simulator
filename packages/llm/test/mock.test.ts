@@ -1,4 +1,4 @@
-import { REPORT_COPY } from "@sim/core";
+import { COPY, MEMORY_COPY, REPORT_COPY } from "@sim/core";
 import { describe, expect, it } from "vitest";
 import { createMockLlm } from "../src/mock.ts";
 import { drain } from "./helpers.ts";
@@ -124,6 +124,40 @@ describe("createMockLlm live features", () => {
     }
     // only the first speaker opens the agenda
     expect(history.filter((h) => h.content.includes("Pagos"))).toHaveLength(1);
+  });
+
+  it("introduces itself with its model and reads that back as team memory", async () => {
+    const intro = await drain(
+      createMockLlm({ delayMs: 0 }).streamText({
+        model,
+        messages: [
+          {
+            role: "system",
+            content: [
+              "Tu personaje: Bruno",
+              "Rol: Backend",
+              "Funcionas con el modelo: llama-3.3-70b",
+              COPY.es.intents.introduce,
+            ].join("\n"),
+          },
+        ],
+      }),
+    );
+    const said = intro.join("").replace(/^\[\[mood:\w+\]\] /, "");
+    expect(said).toContain("Soy Bruno y funciono con llama-3.3-70b");
+
+    const notes = await drain(
+      createMockLlm({ delayMs: 0 }).streamText({
+        model,
+        messages: [
+          { role: "system", content: MEMORY_COPY.es.system },
+          { role: "user", content: `Reunión:\nBruno: ${said}` },
+        ],
+      }),
+    );
+    expect(JSON.parse(notes.join(""))).toEqual([
+      { kind: "member", text: "Bruno funciona con llama-3.3-70b y se encarga de: Backend" },
+    ]);
   });
 
   it("stops streaming once aborted", async () => {

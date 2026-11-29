@@ -28,6 +28,7 @@ import { composePrompt } from "../prompt/composer.ts";
 import { MoodParser } from "../prompt/mood.ts";
 import { composeReportPrompt } from "../prompt/report.ts";
 import { Floor } from "./floor.ts";
+import { isIntroRequest } from "./intro.ts";
 
 export type SessionStatus = "running" | "awaiting_user" | "closing" | "ended";
 type EndReason = "max_turns" | "closed";
@@ -59,7 +60,14 @@ export interface SessionEngineDeps {
   newId: IdFactory;
   /** Model that writes the end-of-session report; without it the session ends silently. */
   reporter?: ModelRef;
+  /** Notes the team kept from previous meetings of this scenario. */
+  memory?: readonly string[];
+  /** The concrete model behind a scenario model ref (e.g. after provider aliases). */
+  modelLabel?: (model: ModelRef) => string;
 }
+
+/** A sequence of turns the director does not interfere with. */
+export type Round = "intro";
 
 /**
  * Runs one session: asks the director who speaks next, gives that persona the floor,
@@ -81,6 +89,8 @@ export class SessionEngine {
   private pendingUser: string | null = null;
   private reaction: Reaction | undefined;
   private inflight: AbortControllerLike | null = null;
+  /** Personas still due in the current round (e.g. introductions), in order. */
+  private round: string[] = [];
 
   constructor(private readonly deps: SessionEngineDeps) {}
 
@@ -123,6 +133,16 @@ export class SessionEngine {
     if (!this.inflight || this.deps.scenario.userRole !== "participant") return false;
     this.inflight.abort();
     return true;
+  }
+
+  /**
+   * Gives every persona the floor in turn, without the director: "intro" has each one
+   * say their name, model, strengths and preferred role. Ignored once the call closes.
+   */
+  startRound(_round: Round): void {
+    if (this.currentStatus === "closing" || this.currentStatus === "ended") return;
+    this.round = this.deps.scenario.cast.map((p) => p.id);
+    if (this.currentStatus === "awaiting_user") this.currentStatus = "running";
   }
 
   /** A quick reaction from the user; the next speaker gets to see it. */
@@ -195,6 +215,7 @@ export class SessionEngine {
     this.handRaised = false;
     this.currentStatus = "running";
     this.emit({ type: "user.spoke", turnId: turn.id, text });
+    if (isIntroRequest(text)) this.startRound("intro");
     return turn;
   }
 
@@ -229,6 +250,13 @@ export class SessionEngine {
   private nextDecision(): Promise<DirectorOutcome> {
     const { scenario, language } = this.deps;
     const host = scenario.cast[0];
+    const next = this.round.shift();
+    if (next) {
+      return Promise.resolve({
+        decision: { nextSpeaker: next, intent: "introduce", reason: "introductions" },
+        source: "heuristic",
+      });
+    }
     if (this.topicPending && host) {
       this.topicPending = false;
       return Promise.resolve({
@@ -242,6 +270,7 @@ export class SessionEngine {
       transcript: this.turns,
       handRaised: this.handRaised,
       topic: this.topicText,
+      memory: this.deps.memory,
     });
   }
 
@@ -326,7 +355,8 @@ export class SessionEngine {
     turnId: string,
     signal: AbortSignalLike,
   ): Promise<GenerationResult> {
-    const { scenario, language, llm } = this.deps;
+    const { scenario, language, llm, modelLabel } = this.deps;
+    const revealModel = decision.intent === "introduce" || scenario.kind === "benchmark";
     const messages = composePrompt({
       scenario,
       persona,
@@ -335,6 +365,8 @@ export class SessionEngine {
       transcript: this.turns,
       topic: this.topicText,
       reaction: this.reaction,
+      memory: this.deps.memory,
+      modelLabel: revealModel ? modelLabel?.(persona.model) : undefined,
     });
     this.reaction = undefined;
     const parser = new MoodParser();

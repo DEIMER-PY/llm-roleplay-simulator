@@ -45,6 +45,7 @@ export function useSession(sessionId: string) {
       setTopic: (topic: string) => run(() => s.setTopic.mutate({ sessionId, topic })),
       interrupt: () => run(() => s.interrupt.mutate({ sessionId })),
       react: (reaction: Reaction) => run(() => s.react.mutate({ sessionId, reaction })),
+      introductions: () => run(() => s.round.mutate({ sessionId, round: "intro" })),
       ack: (turnId: string) => quiet(() => s.ack.mutate({ sessionId, turnId })),
       setPacing: (voice: boolean) => quiet(() => s.setPacing.mutate({ sessionId, voice })),
     };

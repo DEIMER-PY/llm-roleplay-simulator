@@ -1,6 +1,7 @@
 import {
   LanguageSchema,
   LlmSettingsPatchSchema,
+  MemoryNoteInputSchema,
   ReactionSchema,
   TopicSchema,
 } from "@sim/contracts";
@@ -13,6 +14,7 @@ import type { LlmRuntime } from "./llm-runtime.ts";
 const t = initTRPC.context<object>().create();
 
 const SessionInput = z.object({ sessionId: z.string().min(1) });
+const ScenarioInput = z.object({ scenarioId: z.string().min(1) });
 
 function guard<T>(fn: () => T): T {
   try {
@@ -95,6 +97,12 @@ export function createAppRouter(hub: SessionHub, runtime: LlmRuntime) {
           guard(() => hub.ack(input.sessionId, input.turnId));
           return { ok: true as const };
         }),
+      round: t.procedure
+        .input(SessionInput.extend({ round: z.literal("intro") }))
+        .mutation(({ input }) => {
+          guard(() => hub.startRound(input.sessionId, input.round));
+          return { ok: true as const };
+        }),
       setPacing: t.procedure
         .input(SessionInput.extend({ voice: z.boolean() }))
         .mutation(({ input }) => {
@@ -110,6 +118,25 @@ export function createAppRouter(hub: SessionHub, runtime: LlmRuntime) {
             yield tracked(String(event.seq), event);
           }
         }),
+    }),
+    /** Team memory per scenario: what the next calls of that scenario start from. */
+    memory: t.router({
+      list: t.procedure
+        .input(ScenarioInput)
+        .query(({ input }) => guard(() => hub.memory(input.scenarioId))),
+      add: t.procedure
+        .input(ScenarioInput.extend(MemoryNoteInputSchema.shape))
+        .mutation(({ input }) => {
+          const { scenarioId, ...note } = input;
+          return { note: guard(() => hub.addMemory(scenarioId, note)) ?? null };
+        }),
+      remove: t.procedure.input(z.object({ id: z.string().min(1) })).mutation(({ input }) => {
+        guard(() => hub.removeMemory(input.id));
+        return { ok: true as const };
+      }),
+      clear: t.procedure
+        .input(ScenarioInput)
+        .mutation(({ input }) => ({ removed: guard(() => hub.clearMemory(input.scenarioId)) })),
     }),
     history: t.router({
       list: t.procedure.query(() => hub.history()),

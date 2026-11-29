@@ -13,7 +13,7 @@ import type { DirectorContext } from "./context.ts";
 
 const COPY: Record<
   Language,
-  { system: string; cast: string; user: string; transcript: string; topic: string }
+  { system: string; cast: string; user: string; transcript: string; topic: string; memory: string }
 > = {
   es: {
     system:
@@ -22,6 +22,7 @@ const COPY: Record<
     user: "user: la persona humana (puede hablar cuando le cedes la palabra)",
     transcript: "Conversación reciente",
     topic: "Tema de hoy (prioritario)",
+    memory: "Memoria del equipo",
   },
   en: {
     system:
@@ -30,6 +31,7 @@ const COPY: Record<
     user: "user: the human (may speak when you hand them the floor)",
     transcript: "Recent conversation",
     topic: "Today's topic (takes priority)",
+    memory: "Team memory",
   },
 };
 
@@ -70,6 +72,7 @@ function directorPrompt(ctx: DirectorContext): ChatMessage[] {
   const user = [
     `${scenario.title[language]}\n${scenario.premise[language]}`,
     ctx.topic && `${copy.topic}: ${ctx.topic}`,
+    ctx.memory?.length && `${copy.memory}:\n${ctx.memory.map((m) => `- ${m}`).join("\n")}`,
     `${copy.cast}:\n${cast.join("\n")}`,
     `intent: ${TurnIntentSchema.options.join(" | ")}`,
     `${copy.transcript}:\n${transcriptLines(scenario, language, transcript, 12) || "—"}`,

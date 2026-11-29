@@ -1,5 +1,12 @@
 import type { Mood } from "@sim/contracts";
-import { type ChatMessage, type LlmPort, type LlmStream, REPORT_COPY } from "@sim/core";
+import {
+  type ChatMessage,
+  COPY,
+  type LlmPort,
+  type LlmStream,
+  MEMORY_COPY,
+  REPORT_COPY,
+} from "@sim/core";
 
 export interface MockOptions {
   /** Delay between chunks, to make streaming visible in the UI. */
@@ -72,6 +79,54 @@ const TO_USER: Record<Lang, Line[]> = {
 
 const USER_LABELS = new Set(["Usuario", "User"]);
 
+/** Introductions follow one template per language, so the demo memory can read them back. */
+const INTRO: Record<Lang, { say: string; read: RegExp; note: string }> = {
+  es: {
+    say: "¡Hola a todos! Soy {name} y funciono con {model}. Lo mío es: {role}. Me gustaría encargarme de eso en este proyecto.",
+    read: /^[^:]+: ¡Hola a todos! Soy (.+?) y funciono con (.+?)\. Lo mío es: (.+?)\. /,
+    note: "{name} funciona con {model} y se encarga de: {role}",
+  },
+  en: {
+    say: "Hi everyone! I'm {name} and I run on {model}. My thing is: {role}. I'd like to own that on this project.",
+    read: /^[^:]+: Hi everyone! I'm (.+?) and I run on (.+?)\. My thing is: (.+?)\. /,
+    note: "{name} runs on {model} and owns: {role}",
+  },
+};
+
+const fill = (template: string, values: Record<string, string>) =>
+  template.replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? "");
+
+/** The value after "<label>: " on its own line of the system prompt. */
+const field = (system: string, label: string) =>
+  system
+    .split("\n")
+    .find((l) => l.startsWith(`${label}: `))
+    ?.slice(label.length + 2)
+    .trim() ?? "";
+
+function introduce(lang: Lang, system: string): string {
+  const copy = COPY[lang];
+  const values = {
+    name: field(system, copy.you),
+    model: field(system, copy.model) || "persona-fast",
+    role: field(system, copy.role),
+  };
+  return `[[mood:happy]] ${fill(INTRO[lang].say, values)}`;
+}
+
+/** Deterministic team memory: who runs on which model and owns what, from the introductions. */
+function mockMemory(lang: Lang, messages: ChatMessage[]): string {
+  const prompt = messages.at(-1)?.content ?? "";
+  const intro = INTRO[lang];
+  const notes = prompt.split("\n").flatMap((line) => {
+    const m = line.match(intro.read);
+    if (!m) return [];
+    const [, name = "", model = "", role = ""] = m;
+    return [{ kind: "member", text: fill(intro.note, { name, model, role }) }];
+  });
+  return JSON.stringify(notes);
+}
+
 /**
  * Offline LlmPort for development without API keys and for end-to-end tests.
  * Never touches the network; output is plausible, short and in the requested language.
@@ -88,7 +143,11 @@ export function createMockLlm(opts: MockOptions = {}): LlmPort {
       const lang: Lang = system.includes("Respond exclusively in English.") ? "en" : "es";
       const line = system.startsWith(REPORT_COPY[lang].system)
         ? mockReport(lang, messages)
-        : reply(lang, messages, pick);
+        : system.startsWith(MEMORY_COPY[lang].system)
+          ? mockMemory(lang, messages)
+          : system.includes(COPY[lang].intents.introduce)
+            ? introduce(lang, system)
+            : reply(lang, messages, pick);
       const words = line.split(/(?<= )/);
 
       async function* gen(): AsyncGenerator<string> {

@@ -2,6 +2,7 @@ export * from "./events.ts";
 export * from "./history.ts";
 export * from "./language.ts";
 export * from "./live.ts";
+export * from "./memory.ts";
 export * from "./metrics.ts";
 export * from "./persona.ts";
 export * from "./providers.ts";

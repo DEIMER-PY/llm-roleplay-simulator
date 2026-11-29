@@ -7,6 +7,8 @@ export interface DirectorContext {
   handRaised: boolean;
   /** Today's agenda, when the user set one. */
   topic?: string;
+  /** Notes the team kept from previous meetings. */
+  memory?: readonly string[];
 }
 
 export function aiTurnsSinceUser(transcript: readonly Turn[]): number {
