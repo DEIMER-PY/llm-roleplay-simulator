@@ -83,6 +83,7 @@ export const UI = {
     memory: {
       title: "Memoria del equipo",
       hint: "Lo que el equipo recuerda entre reuniones de esta sala: quién es quién, con qué modelo funciona cada uno, quién se encarga de qué y lo que se decidió. Se completa sola al terminar cada reunión.",
+      pending: "Guardando lo que se habló en la última reunión…",
       empty: "Todavía no hay notas. Pide una ronda de presentaciones en tu primera reunión.",
       kinds: { member: "Miembro", role: "Rol", decision: "Decisión", fact: "Dato" },
       kindLabel: "Tipo de nota",
@@ -230,6 +231,7 @@ export const UI = {
     memory: {
       title: "Team memory",
       hint: "What the team remembers between meetings in this room: who is who, which model each one runs on, who owns what and what was decided. It fills itself in when each meeting ends.",
+      pending: "Writing down what was said in the last meeting…",
       empty: "No notes yet. Ask for a round of introductions in your first meeting.",
       kinds: { member: "Member", role: "Role", decision: "Decision", fact: "Fact" },
       kindLabel: "Note type",

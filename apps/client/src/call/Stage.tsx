@@ -29,10 +29,12 @@ export function Stage({ seats, title, subtitle, compact = false }: Props) {
     setBox({ w: width, h: height });
   };
 
-  const seatSize = compact ? 46 : Math.min(box.w, box.h) > 520 ? 74 : 60;
+  // A full cast on a narrow screen: smaller seats and no caption, so the plates never collide.
+  const crowded = compact && seats.length > 6;
+  const seatSize = crowded ? 38 : compact ? 46 : Math.min(box.w, box.h) > 520 ? 74 : 60;
   const ring = seatSize + 12;
   const seatW = seatSize * 2.1;
-  const below = compact ? 40 : 48; // name plate + caption under the badge
+  const below = crowded ? 24 : compact ? 40 : 48; // name plate (+ caption) under the badge
   const rx = Math.max(0, box.w / 2 - seatW / 2 - 8);
   const ry = Math.max(0, box.h / 2 - ring / 2 - below - 6);
   const center = (s: SeatView): Px => ({ x: box.w / 2 + s.x * rx, y: box.h / 2 + s.y * ry });
@@ -96,7 +98,7 @@ export function Stage({ seats, title, subtitle, compact = false }: Props) {
                 key={s.id}
                 style={[styles.seat, { left: c.x - seatW / 2, top: c.y - ring / 2, width: seatW }]}
               >
-                <Seat seat={s} size={seatSize} />
+                <Seat seat={s} size={seatSize} bare={crowded} />
               </View>
             );
           })}

@@ -9,6 +9,8 @@ import type { SeatView } from "./seats.ts";
 interface Props {
   seat: SeatView;
   size: number;
+  /** Name plate only (no caption), for crowded tables on narrow screens. */
+  bare?: boolean;
 }
 
 /**
@@ -41,7 +43,7 @@ export function Face({ seat, size, reduced }: { seat: SeatView; size: number; re
  * One participant at the table: their face, an amber "on air" ring and halo while they
  * hold the floor, and a name plate with live level bars.
  */
-export function Seat({ seat, size }: Props) {
+export function Seat({ seat, size, bare = false }: Props) {
   const reduced = useReducedMotion();
   const halo = useRef(new Animated.Value(0)).current;
 
@@ -125,9 +127,11 @@ export function Seat({ seat, size }: Props) {
           {seat.name}
         </Text>
       </View>
-      <Text style={styles.caption} numberOfLines={1}>
-        {seat.caption}
-      </Text>
+      {bare ? null : (
+        <Text style={styles.caption} numberOfLines={1}>
+          {seat.caption}
+        </Text>
+      )}
     </View>
   );
 }

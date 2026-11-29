@@ -1,3 +1,4 @@
+import { MEMORY_COPY } from "@sim/core";
 import { describe, expect, it, vi } from "vitest";
 import { createAppRouter } from "../src/router.ts";
 import { SessionStore } from "../src/store.ts";
@@ -68,6 +69,37 @@ describe("introductions and team memory", () => {
     expect(system).toContain("- Bruno funciona con persona-reasoning");
   });
 
+  it("says the memory is pending while a call that just ended is written down", async () => {
+    const { hub, runtime } = testStack();
+    const { sessionId } = hub.create("project-team", "es", { topic: "Sprint 1" });
+    await hub.idle(sessionId);
+    expect(hub.memory("project-team").pending).toBe(false);
+
+    // Hold the memory extraction (and only it) until the test lets it go.
+    let release = () => {};
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+    const real = runtime.llm.streamText.bind(runtime.llm);
+    vi.spyOn(runtime.llm, "streamText").mockImplementation((req) => {
+      const stream = real(req);
+      if (!req.messages[0]?.content.includes(MEMORY_COPY.es.system)) return stream;
+      return {
+        ...stream,
+        textStream: (async function* () {
+          await gate;
+          yield* stream.textStream;
+        })(),
+      };
+    });
+
+    const ending = hub.end(sessionId);
+    await vi.waitFor(() => expect(hub.memory("project-team").pending).toBe(true));
+    release();
+    await ending;
+    expect(hub.memory("project-team").pending).toBe(false);
+  });
+
   it("starts the round from the router", async () => {
     const { hub, runtime } = testStack();
     const api = createAppRouter(hub, runtime).createCaller({});
@@ -99,9 +131,12 @@ describe("introductions and team memory", () => {
       text: "desplegamos en un plan gratuito.",
     });
     expect(dup.note).toBeNull();
-    expect(await api.memory.list({ scenarioId: "project-team" })).toHaveLength(1);
+    expect((await api.memory.list({ scenarioId: "project-team" })).notes).toHaveLength(1);
     await api.memory.remove({ id: note?.id ?? "" });
-    expect(await api.memory.list({ scenarioId: "project-team" })).toHaveLength(0);
+    expect(await api.memory.list({ scenarioId: "project-team" })).toEqual({
+      notes: [],
+      pending: false,
+    });
     await api.memory.add({ scenarioId: "project-team", kind: "fact", text: "A" });
     await api.memory.add({ scenarioId: "project-team", kind: "fact", text: "B" });
     expect(await api.memory.clear({ scenarioId: "project-team" })).toEqual({ removed: 2 });

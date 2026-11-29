@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { MEMORY_TEXT_MAX, type MemoryKind, MemoryKindSchema } from "@sim/contracts";
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useMemory } from "../api/useMemory.ts";
 import type { UiCopy } from "../i18n/ui.ts";
 import { font, radius, space, type Theme, type, useTheme } from "../ui/theme.ts";
@@ -14,7 +14,7 @@ export function MemoryPanel({ scenarioId, t }: { scenarioId: string; t: UiCopy }
   const theme = useTheme();
   const s = styles(theme);
   const m = t.memory;
-  const { notes, error, add, remove, clear } = useMemory(scenarioId);
+  const { notes, pending, error, add, remove, clear } = useMemory(scenarioId);
   const [kind, setKind] = useState<MemoryKind>("decision");
   const [text, setText] = useState("");
   const [confirmClear, setConfirmClear] = useState(false);
@@ -48,8 +48,14 @@ export function MemoryPanel({ scenarioId, t }: { scenarioId: string; t: UiCopy }
         ) : null}
       </View>
       <Text style={s.hint}>{m.hint}</Text>
+      {pending ? (
+        <View style={s.pending} accessibilityLiveRegion="polite">
+          <ActivityIndicator size="small" color={theme.accent} />
+          <Text style={s.pendingText}>{m.pending}</Text>
+        </View>
+      ) : null}
 
-      {notes.length === 0 ? (
+      {notes.length === 0 && !pending ? (
         <Text style={s.empty}>{m.empty}</Text>
       ) : (
         <View style={s.list}>
@@ -134,6 +140,8 @@ const styles = (theme: Theme) =>
     clear: { marginLeft: "auto" },
     clearText: { color: theme.muted, fontFamily: font.bodyBold, fontSize: type.xs },
     hint: { color: theme.muted, fontFamily: font.body, fontSize: type.sm, lineHeight: 20 },
+    pending: { flexDirection: "row", alignItems: "center", gap: space.sm },
+    pendingText: { color: theme.accent, fontFamily: font.bodyBold, fontSize: type.sm },
     empty: { color: theme.muted, fontFamily: font.body, fontSize: type.sm, fontStyle: "italic" },
     list: { gap: 6 },
     note: {

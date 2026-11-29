@@ -99,7 +99,7 @@ interface LiveSession {
 export class SessionHub {
   private readonly live = new Map<string, LiveSession>();
   /** Team memory being extracted from sessions that just ended. */
-  private readonly memorizing = new Map<string, Promise<void>>();
+  private readonly memorizing = new Map<string, { scenarioId: string; job: Promise<void> }>();
 
   constructor(private readonly deps: SessionHubDeps) {}
 
@@ -251,10 +251,14 @@ export class SessionHub {
     this.resume(r);
   }
 
-  /** The scenario's team memory, newest first. */
-  memory(scenarioId: string): MemoryNote[] {
+  /**
+   * The scenario's team memory, newest first; `pending` while a call that just ended is
+   * still being written down, so a screen can say so and look again.
+   */
+  memory(scenarioId: string): { notes: MemoryNote[]; pending: boolean } {
     this.scenario(scenarioId);
-    return this.deps.store.memory(scenarioId);
+    const pending = [...this.memorizing.values()].some((m) => m.scenarioId === scenarioId);
+    return { notes: this.deps.store.memory(scenarioId), pending };
   }
 
   addMemory(scenarioId: string, note: MemoryNoteInput): MemoryNote | undefined {
@@ -303,15 +307,15 @@ export class SessionHub {
       console.error("[session] end failed", err);
     });
     r.running = Promise.all([r.running, ending]).then(() => undefined);
-    return r.running.then(() => this.memorizing.get(sessionId));
+    return r.running.then(() => this.memorizing.get(sessionId)?.job);
   }
 
   /** Resolves once the session has stopped generating (waiting for the user or ended). */
   idle(sessionId: string): Promise<void> {
     const r = this.live.get(sessionId);
-    if (r) return r.running.then(() => this.memorizing.get(sessionId));
+    if (r) return r.running.then(() => this.memorizing.get(sessionId)?.job);
     this.state(sessionId); // NOT_FOUND for unknown ids
-    return this.memorizing.get(sessionId) ?? Promise.resolve();
+    return this.memorizing.get(sessionId)?.job ?? Promise.resolve();
   }
 
   /** Replays events with seq > afterSeq, then follows live ones until aborted or ended. */
@@ -383,7 +387,7 @@ export class SessionHub {
       })
       .catch((err: unknown) => console.error("[memory] extraction failed", err))
       .finally(() => this.memorizing.delete(sessionId));
-    this.memorizing.set(sessionId, job);
+    this.memorizing.set(sessionId, { scenarioId: scenario.id, job });
   }
 
   private getLive(sessionId: string): LiveSession {

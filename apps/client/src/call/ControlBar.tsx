@@ -40,6 +40,7 @@ export function ControlBar({ controls, end, tray, compact = false }: Props) {
             accessibilityState={{ disabled: c.disabled, selected: c.on }}
             style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
               styles.control,
+              compact && styles.controlCompact,
               c.on && styles.controlOn,
               (pressed || hovered) && !c.disabled && styles.controlHover,
               c.disabled && styles.disabled,
@@ -61,7 +62,11 @@ export function ControlBar({ controls, end, tray, compact = false }: Props) {
             onPress={end.onPress}
             accessibilityRole="button"
             accessibilityLabel={end.label}
-            style={({ pressed }) => [styles.end, pressed && { opacity: 0.85 }]}
+            style={({ pressed }) => [
+              styles.end,
+              compact && styles.endCompact,
+              pressed && { opacity: 0.85 },
+            ]}
           >
             <Ionicons name="call" size={18} color="#fff" style={styles.hangIcon} />
             {!compact ? <Text style={styles.endText}>{end.label}</Text> : null}
@@ -102,13 +107,15 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 2,
   },
+  /** Narrow screens: the controls share the row instead of pushing hang-up off screen. */
+  controlCompact: { flex: 1, minWidth: 0, maxWidth: 56, height: 48, paddingHorizontal: 0 },
   controlOn: { backgroundColor: studio.onAir },
   controlHover: { backgroundColor: studio.controlOn },
   disabled: { opacity: 0.4 },
   label: { color: studio.seatText, fontFamily: font.body, fontSize: type.xs },
   centerCompact: { flex: 1, justifyContent: "flex-start" },
   right: { flex: 1, alignItems: "flex-end" },
-  rightCompact: { flex: 0, flexShrink: 0 },
+  rightCompact: { flexGrow: 0, flexShrink: 0, flexBasis: "auto" },
   end: {
     flexDirection: "row",
     alignItems: "center",
@@ -118,6 +125,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     backgroundColor: studio.hangUp,
   },
+  endCompact: { height: 48, paddingHorizontal: space.md },
   hangIcon: { transform: [{ rotate: "135deg" }] },
   endText: { color: "#fff", fontFamily: font.bodyBold, fontSize: type.sm },
 });
