@@ -151,9 +151,9 @@ export default function CallRoom() {
   // ---- what the table says ----
   const aiTurns = room.turns.filter((x) => x.speaker !== USER).length;
   const subtitle = scenario ? t.turnOf(aiTurns, scenario.rules.maxTurns) : undefined;
-  const current = room.speaking
-    ? room.turns.findLast((x) => x.speaker === room.speaking)
-    : undefined;
+  // While a turn is still being read aloud, its persona keeps the floor on screen.
+  const floor = room.speaking ?? voice?.speaker ?? null;
+  const current = floor ? room.turns.findLast((x) => x.speaker === floor) : undefined;
   let tableTitle: string;
   if (room.status === "ended") tableTitle = t.tableEnded;
   else if (room.status === "reporting") tableTitle = t.tableReporting;
@@ -275,8 +275,6 @@ export default function CallRoom() {
     />
   );
 
-  // While a turn is still being read aloud, its persona keeps the floor on screen.
-  const floor = room.speaking ?? voice?.speaker ?? null;
   const seats = scenario ? buildSeats(scenario, language, { ...room, speaking: floor }, you) : [];
   const overlays = (
     <>

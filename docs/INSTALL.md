@@ -63,6 +63,7 @@ Sin clave, la app arranca en **modo demo**: respuestas de ejemplo para probar el
    | Groq       | https://console.groq.com/keys          | Muy rápido; ideal para el director.                     |
    | NVIDIA NIM | https://build.nvidia.com               | Créditos gratuitos al registrarte.                      |
    | Mistral    | https://console.mistral.ai/api-keys    | Plan "Experiment" gratuito.                             |
+   | Gemini     | https://aistudio.google.com/apikey     | Plan gratuito de Google AI Studio (con límite diario).  |
    | OmniRoute  | tu panel local (http://localhost:20128)| Une varias claves gratis y reparte la carga (avanzado). |
    | Custom     | —                                      | Cualquier API compatible con OpenAI (p. ej. Ollama).    |
 
@@ -73,11 +74,13 @@ Sin clave, la app arranca en **modo demo**: respuestas de ejemplo para probar el
    - Los modelos del benchmark (`google/gemma-…`, `openai/gpt-oss-…`, `nvidia/nemotron-…`): déjalos vacíos si tu proveedor ya los llama así (OpenRouter), o elige equivalentes.
 5. Pulsa **Guardar**. Se aplica desde la próxima llamada; no hace falta reiniciar.
 
-Ejemplo con Groq: director `llama-3.1-8b-instant`, acta `llama-3.3-70b-versatile`. Los IDs cambian con el tiempo; usa los que sugiera la app tras probar la conexión.
+Ejemplo con Groq: director `llama-3.1-8b-instant`, acta `llama-3.3-70b-versatile`. Con Gemini: director `gemini-2.5-flash-lite`, acta `gemini-2.5-flash`. Los IDs cambian con el tiempo; usa los que sugiera la app tras probar la conexión.
+
+> **¿Sirve mi suscripción de Claude, ChatGPT o Gemini (el plan de la web)?** No. Esos planes son para usar el chat de cada empresa, no dan una clave de API y no se pueden conectar a otras apps. Lo que sí es gratis es crear una clave en los proveedores de la tabla.
 
 ## 4. Dónde se guardan tus datos
 
-Historial de llamadas y configuración (incluida la clave) en un archivo SQLite `sim.db`:
+Historial de llamadas, memoria de los equipos y configuración (incluida la clave) en un archivo SQLite `sim.db`:
 
 | Sistema | Carpeta                                                     |
 | ------- | ----------------------------------------------------------- |
