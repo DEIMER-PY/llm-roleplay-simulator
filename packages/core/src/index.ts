@@ -20,6 +20,7 @@ export type {
   LlmStream,
 } from "./ports.ts";
 export { COPY, type ComposePromptInput, composePrompt } from "./prompt/composer.ts";
+export { MoodParser } from "./prompt/mood.ts";
 export { composeReportPrompt, REPORT_COPY } from "./prompt/report.ts";
 export { speakerName, transcriptLines } from "./prompt/transcript.ts";
 export { SessionEngine, type SessionEngineDeps, type SessionStatus } from "./session/engine.ts";
