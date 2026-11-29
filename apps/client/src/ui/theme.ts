@@ -1,54 +1,71 @@
 import { useColorScheme } from "react-native";
 
 /**
- * Two layers: the "studio" (the call stage, always dark like a broadcast room, so the
- * on-air light reads instantly) and the "desk" (sidebar and thread, light or dark with
- * the system). Amber is reserved for whoever holds the floor; teal is for actions.
+ * Two layers: the "studio" (the call, always dark like a late-night voice channel, so the
+ * speaking ring reads instantly) and the "desk" (lists, settings and the thread, light or
+ * dark with the system). Green rings whoever is speaking (the voice-chat convention); iris
+ * violet is for actions; each kind of scenario has its own signal colour.
  */
 export const studio = {
-  ink: "#101C2E",
-  wall: "#142338",
-  table: "#1E3B45",
-  tableEdge: "#2D5762",
-  tableText: "#CFE3E6",
-  onAir: "#F5B940",
-  onAirSoft: "rgba(245, 185, 64, 0.22)",
-  seatText: "#E9EEF5",
-  seatMuted: "#93A1B5",
-  plate: "rgba(10, 18, 31, 0.78)",
-  control: "#22344D",
-  controlOn: "#2F4A6B",
-  hangUp: "#E5484D",
+  ink: "#0B0D17",
+  wall: "#131628",
+  /** Table top: a warm walnut so the room reads as a room, not as another panel. */
+  table: "#5A3D2B",
+  tableTop: "#7A5338",
+  tableEdge: "#3B271B",
+  tableText: "#F6E7D6",
+  chair: "#232842",
+  /** Video tiles (gallery and speaker views). */
+  tile: "#1C2140",
+  onAir: "#3BD68A",
+  onAirSoft: "rgba(59, 214, 138, 0.22)",
+  seatText: "#ECEEFA",
+  seatMuted: "#9BA2C4",
+  plate: "rgba(9, 11, 22, 0.82)",
+  control: "#1F2440",
+  controlOn: "#2C3358",
+  hangUp: "#F04E5E",
+} as const;
+
+/** Signal colour per scenario kind: sidebar tiles, chips and the lobby banner. */
+export const kindColor = {
+  meeting: "#7C6CFF",
+  panel: "#2FB8E8",
+  debate: "#FF7A59",
+  immersion: "#F5B83D",
+  benchmark: "#3BD68A",
 } as const;
 
 const light = {
-  bg: "#F1F3F6",
+  bg: "#F3F4FA",
   surface: "#FFFFFF",
-  surfaceAlt: "#E6EAF0",
-  rail: "#101C2E",
-  railText: "#C9D3E0",
-  railActive: "#22344D",
-  text: "#14202F",
-  muted: "#5B6778",
-  border: "#D5DCE5",
-  accent: "#17807E",
+  surfaceAlt: "#ECEEF8",
+  rail: "#0F1222",
+  railPanel: "#151931",
+  railText: "#B9BFDB",
+  railActive: "#252B4D",
+  text: "#151829",
+  muted: "#5D6386",
+  border: "#DDE0EF",
+  accent: "#6A5AF9",
   accentText: "#FFFFFF",
-  danger: "#D93A3F",
+  danger: "#E0384B",
 };
 
 const dark: typeof light = {
-  bg: "#0E1828",
-  surface: "#16243A",
-  surfaceAlt: "#1F3149",
-  rail: "#0A1220",
-  railText: "#B4C0D0",
-  railActive: "#1F3149",
-  text: "#E9EEF5",
-  muted: "#93A1B5",
-  border: "#2A3B55",
-  accent: "#4CC2BC",
-  accentText: "#06201F",
-  danger: "#F0656A",
+  bg: "#171A2C",
+  surface: "#1E2238",
+  surfaceAlt: "#272C47",
+  rail: "#0D1020",
+  railPanel: "#13172B",
+  railText: "#AEB5D6",
+  railActive: "#252B4D",
+  text: "#ECEEFA",
+  muted: "#9BA2C4",
+  border: "#2F3557",
+  accent: "#8B7CFF",
+  accentText: "#100B33",
+  danger: "#FF6474",
 };
 
 export type Theme = typeof light;
@@ -74,6 +91,6 @@ export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 36 } as const;
 export const radius = { sm: 6, md: 12, lg: 20, pill: 999 } as const;
 
 export const elevation = {
-  low: { boxShadow: "0 1px 2px rgba(10, 18, 31, 0.12)" },
-  high: { boxShadow: "0 12px 32px rgba(10, 18, 31, 0.28)" },
+  low: { boxShadow: "0 1px 2px rgba(11, 13, 23, 0.14)" },
+  high: { boxShadow: "0 14px 36px rgba(11, 13, 23, 0.32)" },
 } as const;

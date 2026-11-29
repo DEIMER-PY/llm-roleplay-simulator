@@ -29,6 +29,15 @@ describe("scenario catalog", () => {
     }
   });
 
+  it("gives every persona an emblem and a stack for their profile card", () => {
+    for (const sc of scenarios) {
+      for (const p of sc.cast) {
+        expect(p.emblem, `${sc.id}/${p.id}`).toBeDefined();
+        expect(p.stack?.length, `${sc.id}/${p.id}`).toBeGreaterThan(0);
+      }
+    }
+  });
+
   it("gives every persona an explicit, distinct avatar within its scenario", () => {
     for (const s of scenarios) {
       expect(s.cast.every((p) => p.avatar?.hair && p.avatar.skin !== undefined)).toBe(true);

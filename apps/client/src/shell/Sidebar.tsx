@@ -6,19 +6,13 @@ import {
   ScenarioKindSchema,
 } from "@sim/contracts";
 import { router } from "expo-router";
-import type { ComponentProps } from "react";
+import type { ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useHistory } from "../api/useHistory.ts";
 import type { UiCopy } from "../i18n/ui.ts";
-import { font, radius, space, type Theme, type, useTheme } from "../ui/theme.ts";
-
-const KIND_ICON: Record<ScenarioKind, ComponentProps<typeof Ionicons>["name"]> = {
-  meeting: "people-outline",
-  panel: "briefcase-outline",
-  debate: "mic-outline",
-  immersion: "chatbubbles-outline",
-  benchmark: "speedometer-outline",
-};
+import { type IconName, KIND_ICON } from "../ui/emblems.ts";
+import { Logo } from "../ui/Logo.tsx";
+import { font, kindColor, radius, space, studio, type Theme, type, useTheme } from "../ui/theme.ts";
 
 const KIND_ORDER = ScenarioKindSchema.options;
 
@@ -33,11 +27,13 @@ interface Props {
   t: UiCopy;
   /** Fill the screen (phones) instead of a fixed-width rail. */
   full?: boolean;
+  /** A workspace page shown instead of a channel. */
+  page?: "memory";
 }
 
 /**
- * Workspace rail: channels grouped by kind (one per scenario), recordings of past calls,
- * settings and the language switch.
+ * Workspace rail in the style of a voice-chat app: the mark, workspace pages, channels
+ * grouped by kind (each with its own colour and icon), recordings, settings and language.
  */
 export function Sidebar({
   scenarios,
@@ -48,10 +44,12 @@ export function Sidebar({
   onLanguage,
   t,
   full = false,
+  page,
 }: Props) {
-  const s = styles(useTheme());
+  const theme = useTheme();
+  const s = styles(theme);
   const history = useHistory();
-  const nameOf = (id: string) => scenarios.find((x) => x.id === id)?.title[language] ?? id;
+  const find = (id: string) => scenarios.find((x) => x.id === id);
   const when = (ms: number) =>
     new Date(ms).toLocaleString(language, {
       day: "numeric",
@@ -59,14 +57,15 @@ export function Sidebar({
       hour: "2-digit",
       minute: "2-digit",
     });
+
   return (
     <View style={[s.rail, full && s.full]}>
       <View style={s.brand}>
-        <View style={s.logo}>
-          <Ionicons name="people" size={18} color="#101C2E" />
-        </View>
+        <Logo size={42} />
         <View style={s.brandText}>
-          <Text style={s.workspace}>{t.workspace}</Text>
+          <Text style={s.workspace} numberOfLines={1}>
+            {t.workspace}
+          </Text>
           <Text style={s.hint} numberOfLines={2}>
             {t.workspaceHint}
           </Text>
@@ -74,198 +73,312 @@ export function Sidebar({
       </View>
 
       <ScrollView style={s.scroll} contentContainerStyle={s.groups}>
+        <NavRow
+          icon="bookmarks"
+          label={t.memory.title}
+          active={page === "memory"}
+          onPress={() => router.push("/memory")}
+          s={s}
+        />
+
         {KIND_ORDER.map((kind) => {
           const items = scenarios.filter((x) => x.kind === kind);
           if (!items.length) return null;
           return (
             <View key={kind} style={s.group} accessibilityRole="list">
-              <View style={s.groupHead}>
-                <Ionicons name={KIND_ICON[kind]} size={14} color={s.groupText.color} />
-                <Text style={s.groupText}>{t.kinds[kind]}</Text>
-              </View>
-              {items.map((sc) => {
-                const active = sc.id === activeId;
-                return (
-                  <Pressable
-                    key={sc.id}
-                    onPress={() => onSelect(sc)}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: active }}
-                    style={({ hovered }: { hovered?: boolean }) => [
-                      s.channel,
-                      (active || hovered) && s.channelActive,
-                    ]}
-                  >
-                    <Text style={[s.hash, active && s.channelTextActive]}>#</Text>
-                    <Text style={[s.channelText, active && s.channelTextActive]} numberOfLines={1}>
-                      {sc.id}
-                    </Text>
-                    {sc.id === liveId ? <View style={s.liveDot} /> : null}
-                  </Pressable>
-                );
-              })}
+              <Text style={s.groupText}>{t.kinds[kind]}</Text>
+              {items.map((sc) => (
+                <Row
+                  key={sc.id}
+                  active={!page && sc.id === activeId}
+                  onPress={() => onSelect(sc)}
+                  s={s}
+                  leading={<KindTile kind={sc.kind} size={34} />}
+                  title={sc.title[language]}
+                  meta={`# ${sc.id}`}
+                  trailing={sc.id === liveId ? <View style={s.liveDot} /> : null}
+                />
+              ))}
             </View>
           );
         })}
 
         <View style={s.group} accessibilityRole="list">
-          <View style={s.groupHead}>
-            <Ionicons name="recording-outline" size={14} color={s.groupText.color} />
-            <Text style={s.groupText}>{t.history}</Text>
-          </View>
+          <Text style={s.groupText}>{t.history}</Text>
           {history.items.length === 0 ? <Text style={s.empty}>{t.noHistory}</Text> : null}
-          {history.items.slice(0, 12).map((h) => (
-            <View key={h.id} style={s.recording}>
-              <Pressable
+          {history.items.slice(0, 12).map((h) => {
+            const sc = find(h.scenarioId);
+            return (
+              <Row
+                key={h.id}
+                s={s}
                 onPress={() =>
                   router.push({
                     pathname: "/session/[id]",
                     params: { id: h.id, scenario: h.scenarioId, lang: h.language, replay: "1" },
                   })
                 }
-                accessibilityRole="button"
-                style={({ hovered }: { hovered?: boolean }) => [
-                  s.recordingMain,
-                  hovered && s.channelActive,
-                ]}
-              >
-                <Text style={s.channelText} numberOfLines={1}>
-                  {nameOf(h.scenarioId)}
-                </Text>
-                <Text style={s.recordingMeta} numberOfLines={1}>
-                  {when(h.createdAt)} · {t.historyTurns(h.turns)}
-                  {h.status === "interrupted" ? ` · ${t.interrupted}` : ""}
-                </Text>
-              </Pressable>
-              {h.status !== "live" ? (
-                <Pressable
-                  onPress={() => void history.remove(h.id)}
-                  accessibilityRole="button"
-                  accessibilityLabel={t.deleteCall}
-                  style={s.trash}
-                >
-                  <Ionicons name="trash-outline" size={14} color={s.recordingMeta.color} />
-                </Pressable>
-              ) : null}
-            </View>
-          ))}
+                leading={
+                  <View style={s.recTile}>
+                    <Ionicons
+                      name="play"
+                      size={12}
+                      color={sc ? kindColor[sc.kind] : theme.railText}
+                    />
+                  </View>
+                }
+                title={sc?.title[language] ?? h.scenarioId}
+                meta={`${when(h.createdAt)} · ${t.historyTurns(h.turns)}${
+                  h.status === "interrupted" ? ` · ${t.interrupted}` : ""
+                }`}
+                trailing={
+                  h.status !== "live" ? (
+                    <Pressable
+                      onPress={() => void history.remove(h.id)}
+                      accessibilityRole="button"
+                      accessibilityLabel={t.deleteCall}
+                      hitSlop={6}
+                      style={s.trash}
+                    >
+                      <Ionicons name="trash-outline" size={15} color={s.meta.color} />
+                    </Pressable>
+                  ) : null
+                }
+              />
+            );
+          })}
         </View>
       </ScrollView>
 
-      <Pressable
-        onPress={() => router.push("/settings")}
-        accessibilityRole="button"
-        style={({ hovered }: { hovered?: boolean }) => [s.settings, hovered && s.channelActive]}
-      >
-        <Ionicons name="settings-outline" size={16} color={s.groupText.color} />
-        <Text style={s.channelText}>{t.settings.open}</Text>
-      </Pressable>
-
-      <View style={s.footer} accessibilityRole="radiogroup" accessibilityLabel={t.language}>
-        {(["es", "en"] as Language[]).map((l) => (
-          <Pressable
-            key={l}
-            onPress={() => onLanguage(l)}
-            accessibilityRole="radio"
-            accessibilityState={{ selected: language === l }}
-            style={[s.lang, language === l && s.langOn]}
-          >
-            <Text style={[s.langText, language === l && s.langTextOn]}>
-              {l === "es" ? "Español" : "English"}
-            </Text>
-          </Pressable>
-        ))}
+      <View style={s.bottom}>
+        <NavRow
+          icon="settings"
+          label={t.settings.open}
+          onPress={() => router.push("/settings")}
+          s={s}
+        />
+        <View style={s.langs} accessibilityRole="radiogroup" accessibilityLabel={t.language}>
+          {(["es", "en"] as Language[]).map((l) => (
+            <Pressable
+              key={l}
+              onPress={() => onLanguage(l)}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: language === l }}
+              style={[s.lang, language === l && s.langOn]}
+            >
+              <Text style={[s.langText, language === l && s.langTextOn]}>
+                {l === "es" ? "Español" : "English"}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
       </View>
+    </View>
+  );
+}
+
+/** A scenario kind as a coloured tile: the same mark in the rail, the lobby and the cards. */
+export function KindTile({ kind, size }: { kind: ScenarioKind; size: number }) {
+  const color = kindColor[kind];
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size * 0.32,
+        backgroundColor: `${color}2E`,
+        borderWidth: 1,
+        borderColor: `${color}55`,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <Ionicons name={KIND_ICON[kind]} size={Math.round(size * 0.5)} color={color} />
+    </View>
+  );
+}
+
+type S = ReturnType<typeof styles>;
+
+function Row({
+  leading,
+  title,
+  meta,
+  trailing,
+  active = false,
+  onPress,
+  s,
+}: {
+  leading: ReactNode;
+  title: string;
+  meta: string;
+  trailing?: ReactNode;
+  active?: boolean;
+  onPress: () => void;
+  s: S;
+}) {
+  return (
+    <View style={[s.rowWrap, s.rowLine, active && s.rowActive]}>
+      {active ? <View style={s.pill} /> : null}
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityState={{ selected: active }}
+        style={({ hovered }: { hovered?: boolean }) => [
+          s.row,
+          !!trailing && s.rowRoom,
+          hovered && s.rowHover,
+        ]}
+      >
+        {leading}
+        <View style={s.rowText}>
+          <Text style={[s.title, active && s.titleActive]} numberOfLines={1}>
+            {title}
+          </Text>
+          <Text style={s.meta} numberOfLines={1}>
+            {meta}
+          </Text>
+        </View>
+      </Pressable>
+      {/* outside the row's button: a button may not contain another one */}
+      {trailing ? <View style={s.trailing}>{trailing}</View> : null}
+    </View>
+  );
+}
+
+function NavRow({
+  icon,
+  label,
+  active = false,
+  onPress,
+  s,
+}: {
+  icon: IconName;
+  label: string;
+  active?: boolean;
+  onPress: () => void;
+  s: S;
+}) {
+  return (
+    <View style={s.rowWrap}>
+      {active ? <View style={s.pill} /> : null}
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityState={{ selected: active }}
+        style={({ hovered }: { hovered?: boolean }) => [
+          s.nav,
+          hovered && s.rowHover,
+          active && s.rowActive,
+        ]}
+      >
+        <Ionicons name={icon} size={18} color={active ? "#FFFFFF" : s.meta.color} />
+        <Text style={[s.title, active && s.titleActive]}>{label}</Text>
+      </Pressable>
     </View>
   );
 }
 
 const styles = (theme: Theme) =>
   StyleSheet.create({
-    rail: { width: 264, backgroundColor: theme.rail, paddingTop: space.lg },
+    rail: { width: 288, backgroundColor: theme.rail },
     full: { width: "100%", flex: 1 },
     brand: {
       flexDirection: "row",
       gap: space.md,
       alignItems: "center",
       paddingHorizontal: space.lg,
-      paddingBottom: space.lg,
+      paddingVertical: space.lg,
+      backgroundColor: theme.railPanel,
       borderBottomWidth: 1,
-      borderBottomColor: "rgba(255,255,255,0.08)",
-    },
-    logo: {
-      width: 36,
-      height: 36,
-      borderRadius: radius.md,
-      backgroundColor: "#F5B940",
-      alignItems: "center",
-      justifyContent: "center",
+      borderBottomColor: "rgba(255,255,255,0.06)",
     },
     brandText: { flex: 1 },
     workspace: { color: "#FFFFFF", fontFamily: font.display, fontSize: type.lg },
-    hint: { color: theme.railText, fontFamily: font.body, fontSize: type.xs, opacity: 0.8 },
+    hint: { color: theme.railText, fontFamily: font.body, fontSize: type.xs, opacity: 0.85 },
     scroll: { flex: 1 },
-    groups: { padding: space.sm, gap: space.lg, paddingTop: space.lg },
+    groups: { paddingHorizontal: space.sm, paddingVertical: space.md, gap: space.lg },
     group: { gap: 2 },
-    groupHead: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 6,
-      paddingHorizontal: space.sm,
-      paddingBottom: 4,
-    },
     groupText: {
       color: theme.railText,
       fontFamily: font.bodyBold,
       fontSize: type.xs,
-      opacity: 0.75,
+      opacity: 0.7,
+      paddingHorizontal: space.md,
+      paddingBottom: 6,
     },
-    channel: {
+    rowWrap: { justifyContent: "center" },
+    rowLine: { flexDirection: "row", alignItems: "center", borderRadius: radius.md },
+    trailing: { position: "absolute", right: space.sm },
+    rowRoom: { paddingRight: 36 },
+    pill: {
+      position: "absolute",
+      left: -space.sm,
+      width: 4,
+      height: 24,
+      borderTopRightRadius: 4,
+      borderBottomRightRadius: 4,
+      backgroundColor: "#FFFFFF",
+    },
+    row: {
+      flex: 1,
       flexDirection: "row",
       alignItems: "center",
-      gap: 6,
+      gap: space.md,
       paddingHorizontal: space.sm,
-      paddingVertical: 7,
-      borderRadius: radius.sm,
+      paddingVertical: 6,
+      borderRadius: radius.md,
     },
-    channelActive: { backgroundColor: theme.railActive },
-    hash: { color: theme.railText, fontFamily: font.body, fontSize: type.md, opacity: 0.6 },
-    channelText: { color: theme.railText, fontFamily: font.body, fontSize: type.sm, flex: 1 },
-    channelTextActive: { color: "#FFFFFF", fontFamily: font.bodyBold, opacity: 1 },
+    nav: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: space.md,
+      paddingHorizontal: space.md,
+      paddingVertical: 10,
+      borderRadius: radius.md,
+    },
+    rowHover: { backgroundColor: "rgba(255,255,255,0.05)" },
+    rowActive: { backgroundColor: theme.railActive },
+    rowText: { flex: 1, minWidth: 0 },
+    title: { color: theme.railText, fontFamily: font.bodyBold, fontSize: type.sm },
+    titleActive: { color: "#FFFFFF" },
+    meta: { color: "#7E86AA", fontFamily: font.body, fontSize: 11 },
     empty: {
       color: theme.railText,
       fontFamily: font.body,
       fontSize: type.xs,
       opacity: 0.6,
-      paddingHorizontal: space.sm,
+      paddingHorizontal: space.md,
     },
-    recording: { flexDirection: "row", alignItems: "center" },
-    recordingMain: {
-      flex: 1,
-      paddingHorizontal: space.sm,
-      paddingVertical: 6,
-      borderRadius: radius.sm,
-    },
-    recordingMeta: { color: "#8796AA", fontFamily: font.body, fontSize: 11 },
-    trash: { padding: 6 },
-    settings: {
-      flexDirection: "row",
+    recTile: {
+      width: 34,
+      height: 34,
+      borderRadius: radius.pill,
+      backgroundColor: "rgba(255,255,255,0.06)",
       alignItems: "center",
-      gap: space.sm,
-      marginHorizontal: space.md,
-      marginTop: space.sm,
-      paddingHorizontal: space.sm,
-      paddingVertical: 8,
-      borderRadius: radius.sm,
+      justifyContent: "center",
     },
-    liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: "#E5484D" },
-    footer: {
+    trash: { padding: 4 },
+    liveDot: {
+      width: 10,
+      height: 10,
+      borderRadius: 5,
+      backgroundColor: studio.hangUp,
+      boxShadow: `0 0 0 3px ${theme.railActive}`,
+    },
+    bottom: {
+      padding: space.sm,
+      gap: space.sm,
+      backgroundColor: theme.railPanel,
+      borderTopWidth: 1,
+      borderTopColor: "rgba(255,255,255,0.06)",
+    },
+    langs: {
       flexDirection: "row",
       gap: 4,
-      margin: space.md,
       padding: 4,
       borderRadius: radius.md,
-      backgroundColor: "rgba(255,255,255,0.06)",
+      backgroundColor: "rgba(255,255,255,0.05)",
     },
     lang: { flex: 1, alignItems: "center", paddingVertical: 7, borderRadius: radius.sm },
     langOn: { backgroundColor: theme.railActive },

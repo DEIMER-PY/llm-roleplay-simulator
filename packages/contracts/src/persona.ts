@@ -31,6 +31,39 @@ export const AvatarSchema = z.object({
 });
 export type Avatar = z.infer<typeof AvatarSchema>;
 
+/**
+ * What a persona is about, as a picture: the client draws it on their profile card.
+ * Semantic on purpose, so scenarios never depend on an icon set.
+ */
+export const EmblemSchema = z.enum([
+  "api",
+  "ui",
+  "data",
+  "qa",
+  "review",
+  "deploy",
+  "ai",
+  "lead",
+  "skeptic",
+  "ideas",
+  "metrics",
+  "code",
+  "product",
+  "people",
+  "finance",
+  "mic",
+  "systems",
+  "chip",
+  "design",
+  "plan",
+  "globe",
+  "pager",
+  "cloud",
+]);
+export type Emblem = z.infer<typeof EmblemSchema>;
+
+export const STACK_MAX = 4;
+
 export const PersonaIdSchema = z.string().regex(/^[a-z0-9-]+$/, "persona id must be a slug");
 
 export const PersonaDefinitionSchema = z.object({
@@ -48,6 +81,10 @@ export const PersonaDefinitionSchema = z.object({
   model: ModelRefSchema,
   voice: VoiceSchema.optional(),
   avatar: AvatarSchema.optional(),
+  /** Their specialty, drawn on the profile card. */
+  emblem: EmblemSchema.optional(),
+  /** Tools or topics they bring, shown as chips (proper names: not translated). */
+  stack: z.array(z.string().min(1).max(24)).max(STACK_MAX).optional(),
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/, "color must be #rrggbb"),
 });
 export type PersonaDefinition = z.infer<typeof PersonaDefinitionSchema>;

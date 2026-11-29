@@ -1,7 +1,8 @@
 import type { Mood } from "@sim/contracts";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Animated, Easing } from "react-native";
 import Svg, { Circle, ClipPath, Defs, Ellipse, G, Line, Path, Rect } from "react-native-svg";
+import { useSvgId } from "../ui/useSvgId.ts";
 import { expressionFor, fromVector, toVector } from "./expressions.ts";
 import { type AvatarTraits, SKIN_TONES, shade } from "./traits.ts";
 import { useTween } from "./useTween.ts";
@@ -26,7 +27,7 @@ const PUPIL = "#1B1B1F";
  * it holds the floor and shows thinking dots. Every motion stops under reduced motion.
  */
 export function Avatar({ traits, mood, speaking, lookX, size, reduced }: Props) {
-  const clipId = `av${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+  const clipId = useSvgId("av");
   const tweened = useTween([...toVector(expressionFor(mood)), lookX], 280, reduced);
   const face = fromVector(tweened);
   const look = tweened[7] ?? 0;

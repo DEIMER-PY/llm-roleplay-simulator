@@ -1,10 +1,35 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { MEMORY_TEXT_MAX, type MemoryKind, MemoryKindSchema } from "@sim/contracts";
+import { router } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useMemory } from "../api/useMemory.ts";
 import type { UiCopy } from "../i18n/ui.ts";
 import { font, radius, space, type Theme, type, useTheme } from "../ui/theme.ts";
+
+/** One line in the lobby: how much this room remembers, and the way to the memory page. */
+export function MemoryLink({ scenarioId, t }: { scenarioId: string; t: UiCopy }) {
+  const theme = useTheme();
+  const s = styles(theme);
+  const { notes, pending } = useMemory(scenarioId);
+  return (
+    <Pressable
+      onPress={() => router.push({ pathname: "/memory", params: { scenario: scenarioId } })}
+      accessibilityRole="link"
+      style={({ hovered }: { hovered?: boolean }) => [s.link, hovered && s.linkHover]}
+    >
+      <View style={s.linkIcon}>
+        <Ionicons name="bookmarks" size={18} color={theme.accent} />
+      </View>
+      <View style={s.linkText}>
+        <Text style={s.linkTitle}>{t.memory.title}</Text>
+        <Text style={s.linkMeta}>{pending ? t.memory.pending : t.memory.notes(notes.length)}</Text>
+      </View>
+      <Text style={s.linkCta}>{t.memory.open}</Text>
+      <Ionicons name="chevron-forward" size={18} color={theme.muted} />
+    </Pressable>
+  );
+}
 
 /**
  * What this scenario's team remembers between meetings: who is who, who owns what and
@@ -29,9 +54,7 @@ export function MemoryPanel({ scenarioId, t }: { scenarioId: string; t: UiCopy }
   return (
     <View style={s.panel}>
       <View style={s.head}>
-        <Ionicons name="bookmarks-outline" size={18} color={theme.accent} />
-        <Text style={s.title}>{m.title}</Text>
-        <Text style={s.count}>{notes.length}</Text>
+        <Text style={s.title}>{m.notes(notes.length)}</Text>
         {notes.length > 0 ? (
           <Pressable
             onPress={() => {
@@ -47,7 +70,6 @@ export function MemoryPanel({ scenarioId, t }: { scenarioId: string; t: UiCopy }
           </Pressable>
         ) : null}
       </View>
-      <Text style={s.hint}>{m.hint}</Text>
       {pending ? (
         <View style={s.pending} accessibilityLiveRegion="polite">
           <ActivityIndicator size="small" color={theme.accent} />
@@ -127,19 +149,8 @@ const styles = (theme: Theme) =>
     },
     head: { flexDirection: "row", alignItems: "center", gap: space.sm },
     title: { color: theme.text, fontFamily: font.displaySemi, fontSize: type.lg },
-    count: {
-      color: theme.muted,
-      fontFamily: font.bodyBold,
-      fontSize: type.xs,
-      backgroundColor: theme.surfaceAlt,
-      borderRadius: radius.pill,
-      paddingHorizontal: 8,
-      paddingVertical: 1,
-      overflow: "hidden",
-    },
     clear: { marginLeft: "auto" },
     clearText: { color: theme.muted, fontFamily: font.bodyBold, fontSize: type.xs },
-    hint: { color: theme.muted, fontFamily: font.body, fontSize: type.sm, lineHeight: 20 },
     pending: { flexDirection: "row", alignItems: "center", gap: space.sm },
     pendingText: { color: theme.accent, fontFamily: font.bodyBold, fontSize: type.sm },
     empty: { color: theme.muted, fontFamily: font.body, fontSize: type.sm, fontStyle: "italic" },
@@ -192,4 +203,28 @@ const styles = (theme: Theme) =>
     },
     addText: { color: theme.accentText, fontFamily: font.bodyBold, fontSize: type.sm },
     error: { color: theme.danger, fontFamily: font.body, fontSize: type.xs },
+    link: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: space.md,
+      padding: space.md,
+      borderRadius: radius.lg,
+      backgroundColor: theme.surface,
+      borderWidth: 1,
+      borderColor: theme.border,
+      maxWidth: 680,
+    },
+    linkHover: { borderColor: theme.accent },
+    linkIcon: {
+      width: 40,
+      height: 40,
+      borderRadius: radius.md,
+      backgroundColor: theme.surfaceAlt,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    linkText: { flex: 1, minWidth: 0 },
+    linkTitle: { color: theme.text, fontFamily: font.bodyBold, fontSize: type.md },
+    linkMeta: { color: theme.muted, fontFamily: font.body, fontSize: type.sm },
+    linkCta: { color: theme.accent, fontFamily: font.bodyBold, fontSize: type.sm },
   });

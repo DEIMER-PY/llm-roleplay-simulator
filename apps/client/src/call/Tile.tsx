@@ -58,7 +58,7 @@ export function Tile({ seat, width, height, reduced, mini = false }: Props) {
 const styles = StyleSheet.create({
   tile: {
     borderRadius: radius.md,
-    backgroundColor: studio.table,
+    backgroundColor: studio.tile,
     borderWidth: 3,
     borderColor: "transparent",
     alignItems: "center",

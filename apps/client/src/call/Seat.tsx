@@ -11,6 +11,8 @@ interface Props {
   size: number;
   /** Name plate only (no caption), for crowded tables on narrow screens. */
   bare?: boolean;
+  /** Plate above the face (seats on the far side of the table, so labels point outward). */
+  labelAbove?: boolean;
 }
 
 /**
@@ -43,7 +45,7 @@ export function Face({ seat, size, reduced }: { seat: SeatView; size: number; re
  * One participant at the table: their face, an amber "on air" ring and halo while they
  * hold the floor, and a name plate with live level bars.
  */
-export function Seat({ seat, size, bare = false }: Props) {
+export function Seat({ seat, size, bare = false, labelAbove = false }: Props) {
   const reduced = useReducedMotion();
   const halo = useRef(new Animated.Value(0)).current;
 
@@ -67,7 +69,7 @@ export function Seat({ seat, size, bare = false }: Props) {
   const ring = seat.speaking ? studio.onAir : seat.addressed ? studio.seatText : "transparent";
   return (
     <View
-      style={[styles.wrap, { width: size * 2.1 }]}
+      style={[styles.wrap, { width: size * 2.1 }, labelAbove && styles.wrapAbove]}
       accessibilityLabel={`${seat.name}, ${seat.caption}`}
       accessibilityState={{ selected: seat.speaking }}
     >
@@ -169,6 +171,7 @@ export function LevelBars({ active }: { active: boolean }) {
 
 const styles = StyleSheet.create({
   wrap: { alignItems: "center", gap: 4 },
+  wrapAbove: { flexDirection: "column-reverse" },
   halo: { position: "absolute", borderRadius: radius.pill, backgroundColor: studio.onAirSoft },
   ring: {
     borderWidth: 3,

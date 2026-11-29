@@ -14,15 +14,14 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "../api/client.ts";
 import { useScenarios } from "../api/useScenarios.ts";
-import { Avatar } from "../avatar/Avatar.tsx";
-import { avatarTraits } from "../avatar/traits.ts";
 import { Stage } from "../call/Stage.tsx";
 import { buildSeats } from "../call/seats.ts";
 import { initialRoom } from "../room/reducer.ts";
-import { MemoryPanel } from "../shell/MemoryPanel.tsx";
-import { Sidebar } from "../shell/Sidebar.tsx";
+import { MemoryLink } from "../shell/MemoryPanel.tsx";
+import { PersonaCard } from "../shell/PersonaCard.tsx";
+import { KindTile, Sidebar } from "../shell/Sidebar.tsx";
 import { useLanguage } from "../ui/LanguageContext.tsx";
-import { font, radius, space, studio, type Theme, type, useTheme } from "../ui/theme.ts";
+import { font, kindColor, radius, space, studio, type Theme, type, useTheme } from "../ui/theme.ts";
 import { useBreakpoint } from "../ui/useBreakpoint.ts";
 
 /** Workspace home: channels on the left, the selected channel's table and "join" on the right. */
@@ -120,22 +119,35 @@ export default function Lobby() {
                 <Ionicons name="chevron-back" size={22} color={theme.text} />
               </Pressable>
             ) : null}
+            <KindTile kind={selected.kind} size={28} />
             <Text style={s.channelName}># {selected.id}</Text>
-            <Text style={s.kind}>{t.kinds[selected.kind]}</Text>
+            <Text
+              style={[
+                s.kind,
+                {
+                  color: kindColor[selected.kind],
+                  backgroundColor: `${kindColor[selected.kind]}22`,
+                },
+              ]}
+            >
+              {t.kinds[selected.kind]}
+            </Text>
           </View>
 
           <Text style={s.title}>{selected.title[language]}</Text>
           <Text style={s.premise}>{selected.premise[language]}</Text>
 
-          <View style={[s.preview, { height: compact ? 300 : 380 }]}>
+          <View style={[s.preview, { height: compact ? 320 : 400 }]}>
             <Stage
               compact={compact}
+              captions={false}
               seats={buildSeats(selected, language, initialRoom, {
                 name: t.you,
                 caption: t.seatRole[selected.userRole],
                 color: theme.accent,
               })}
-              title={t.seatRole[selected.userRole]}
+              title={t.kinds[selected.kind]}
+              subtitle={t.seatRole[selected.userRole]}
             />
           </View>
 
@@ -177,33 +189,18 @@ export default function Lobby() {
           </View>
 
           {selected.kind === "meeting" ? (
-            <MemoryPanel key={selected.id} scenarioId={selected.id} t={t} />
+            <MemoryLink key={selected.id} scenarioId={selected.id} t={t} />
           ) : null}
 
           <Text style={s.section}>{t.whoIsHere}</Text>
           <View style={s.cast}>
             {selected.cast.map((p) => (
-              <View key={p.id} style={s.person}>
-                <View style={[s.avatar, { backgroundColor: p.color }]}>
-                  <Avatar
-                    traits={avatarTraits(p)}
-                    mood="neutral"
-                    speaking={false}
-                    lookX={0}
-                    size={44}
-                    reduced
-                  />
-                </View>
-                <View style={s.personText}>
-                  <Text style={s.personName}>{p.name}</Text>
-                  <Text style={s.personRole} numberOfLines={2}>
-                    {p.role[language]}
-                  </Text>
-                  <Text style={s.model} numberOfLines={1}>
-                    {p.model.id}
-                  </Text>
-                </View>
-              </View>
+              <PersonaCard
+                key={p.id}
+                persona={p}
+                language={language}
+                width={compact ? undefined : 288}
+              />
             ))}
           </View>
         </ScrollView>
@@ -291,22 +288,6 @@ const styles = (theme: Theme) =>
       marginTop: space.lg,
     },
     cast: { flexDirection: "row", flexWrap: "wrap", gap: space.md },
-    person: {
-      flexDirection: "row",
-      gap: space.md,
-      width: 290,
-      padding: space.md,
-      borderRadius: radius.md,
-      backgroundColor: theme.surface,
-      borderWidth: 1,
-      borderColor: theme.border,
-    },
-    avatar: {
-      width: 44,
-      height: 44,
-      borderRadius: radius.pill,
-      overflow: "hidden",
-    },
     agenda: { gap: space.xs, maxWidth: 680 },
     agendaLabel: { color: theme.text, fontFamily: font.bodyBold, fontSize: type.sm },
     agendaInput: {
@@ -322,8 +303,4 @@ const styles = (theme: Theme) =>
     },
     agendaHint: { color: theme.muted, fontFamily: font.body, fontSize: type.xs },
     joinOff: { opacity: 0.45 },
-    personText: { flex: 1, gap: 1 },
-    personName: { color: theme.text, fontFamily: font.bodyBold, fontSize: type.md },
-    personRole: { color: theme.muted, fontFamily: font.body, fontSize: type.sm },
-    model: { color: theme.accent, fontFamily: font.body, fontSize: type.xs, marginTop: 2 },
   });
