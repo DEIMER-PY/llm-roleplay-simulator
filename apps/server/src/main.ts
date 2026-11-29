@@ -1,34 +1,39 @@
 import { randomUUID } from "node:crypto";
 import { serve } from "@hono/node-server";
-import type { ModelRef } from "@sim/contracts";
-import { type DirectorPolicy, HeuristicDirector, LlmDirector } from "@sim/core";
-import { createGatewayLlm, createMockLlm } from "@sim/llm";
 import { createApp } from "./app.ts";
 import { loadConfig } from "./config.ts";
 import { SessionHub } from "./hub.ts";
+import { LlmRuntime } from "./llm-runtime.ts";
+import { SessionStore } from "./store.ts";
 
 const config = loadConfig(process.env);
-const llm =
-  config.llmMode === "gateway"
-    ? createGatewayLlm({ baseURL: config.gateway.baseURL, apiKey: config.gateway.apiKey })
-    : createMockLlm();
+const store = new SessionStore(config.databasePath);
+const interrupted = store.closeInterrupted(Date.now());
+if (interrupted)
+  console.log(`[server] closed ${interrupted} session(s) left open by a previous run`);
 
-const combo = (id: string): ModelRef => ({ kind: "combo", id });
-const gateway = config.llmMode === "gateway";
-// The AI director picks speakers from context; the heuristic one is its offline fallback.
-const director: DirectorPolicy = gateway
-  ? new LlmDirector(llm, combo(config.gateway.directorModel))
-  : new HeuristicDirector();
-
+const runtime = new LlmRuntime(store, config.seed);
 const hub = new SessionHub({
-  llm,
-  director,
-  directorSource: gateway ? "llm" : "heuristic",
-  reporter: gateway ? combo(config.gateway.reporterModel) : { kind: "model", id: "mock" },
+  llm: runtime.llm,
+  director: () => runtime.director(),
+  reporter: () => runtime.reporter(),
+  store,
   clock: { now: () => Date.now() },
   newId: randomUUID,
 });
 
-serve({ fetch: createApp(config, hub).fetch, port: config.port }, (info) => {
-  console.log(`[server] http://localhost:${info.port} (llm: ${config.llmMode})`);
-});
+const server = serve(
+  { fetch: createApp(config, hub, runtime).fetch, port: config.port, hostname: config.host },
+  (info) => {
+    console.log(`[server] http://${config.host}:${info.port} (llm: ${runtime.mode})`);
+    console.log(`[server] data: ${config.databasePath}`);
+  },
+);
+
+for (const signal of ["SIGINT", "SIGTERM"] as const) {
+  process.on(signal, () => {
+    server.close();
+    store.close();
+    process.exit(0);
+  });
+}

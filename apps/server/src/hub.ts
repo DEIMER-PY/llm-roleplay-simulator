@@ -1,7 +1,13 @@
-import type { Language, ModelRef, ScenarioDefinition, SessionEvent, Turn } from "@sim/contracts";
+import type {
+  Language,
+  ModelRef,
+  ScenarioDefinition,
+  SessionEvent,
+  SessionSummary,
+  Turn,
+} from "@sim/contracts";
 import {
   type Clock,
-  type DirectorPolicy,
   HeuristicDirector,
   type IdFactory,
   type LlmPort,
@@ -11,6 +17,8 @@ import {
   type SessionStatus,
 } from "@sim/core";
 import { findScenario } from "@sim/scenarios";
+import type { DirectorChoice } from "./llm-runtime.ts";
+import type { SessionStorePort } from "./ports.ts";
 
 export type HubErrorCode = "NOT_FOUND" | "BAD_REQUEST" | "CONFLICT";
 
@@ -26,12 +34,13 @@ export class HubError extends Error {
 
 export interface SessionHubDeps {
   llm: LlmPort;
-  director: DirectorPolicy;
-  directorSource: "llm" | "heuristic";
+  /** Asked per session, so a settings change applies to the next call. */
+  director: () => DirectorChoice;
+  /** Writes the end-of-session report; return undefined to end sessions without one. */
+  reporter?: () => ModelRef | undefined;
+  store: SessionStorePort;
   clock: Clock;
   newId: IdFactory;
-  /** Writes the end-of-session report; omit to end sessions without one. */
-  reporter?: ModelRef;
 }
 
 export interface SessionState {
@@ -44,7 +53,7 @@ export interface SessionState {
   lastSeq: number;
 }
 
-interface SessionRecord {
+interface LiveSession {
   scenario: ScenarioDefinition;
   language: Language;
   engine: SessionEngine;
@@ -54,11 +63,12 @@ interface SessionRecord {
 }
 
 /**
- * Owns live sessions: wires each SessionEngine to an append-only event log that any
- * number of subscribers can replay from a given seq and then follow live.
+ * Owns sessions. Live ones run a SessionEngine whose events go to an in-memory log (for
+ * subscribers following live) and to the store (history). Finished sessions are served
+ * straight from the store, so a replay looks exactly like the original call.
  */
 export class SessionHub {
-  private readonly sessions = new Map<string, SessionRecord>();
+  private readonly live = new Map<string, LiveSession>();
 
   constructor(private readonly deps: SessionHubDeps) {}
 
@@ -68,30 +78,40 @@ export class SessionHub {
     if (!scenario.languages.includes(language)) {
       throw new HubError("BAD_REQUEST", `scenario ${scenarioId} does not support ${language}`);
     }
+    const { store, clock } = this.deps;
     const sessionId = this.deps.newId();
+    store.createSession({ id: sessionId, scenarioId, language, createdAt: clock.now() });
+
     const events: SessionEvent[] = [];
     const waiters = new Set<() => void>();
-    const engine = new SessionEngine({
+    const choice = this.deps.director();
+    const engine: SessionEngine = new SessionEngine({
       scenario,
       language,
-      director: new ResilientDirector(
-        this.deps.director,
-        new HeuristicDirector(),
-        this.deps.directorSource,
-      ),
+      director: new ResilientDirector(choice.policy, new HeuristicDirector(), choice.source),
       llm: this.deps.llm,
       publisher: {
         publish: (event) => {
           events.push(event);
+          store.appendEvent(sessionId, event);
+          if (event.type === "session.ended") {
+            store.finish(sessionId, {
+              endedAt: clock.now(),
+              transcript: engine.transcript,
+              report: engine.report,
+            });
+            // From now on the store serves it; live subscribers keep their own reference.
+            this.live.delete(sessionId);
+          }
           for (const wake of [...waiters]) wake();
           waiters.clear();
         },
       },
-      clock: this.deps.clock,
+      clock,
       newId: this.deps.newId,
-      reporter: this.deps.reporter,
+      reporter: this.deps.reporter?.(),
     });
-    const record: SessionRecord = {
+    const session: LiveSession = {
       scenario,
       language,
       engine,
@@ -99,26 +119,52 @@ export class SessionHub {
       waiters,
       running: Promise.resolve(),
     };
-    this.sessions.set(sessionId, record);
-    this.kick(record);
+    this.live.set(sessionId, session);
+    this.kick(session);
     return { sessionId };
   }
 
   state(sessionId: string): SessionState {
-    const r = this.get(sessionId);
+    const r = this.live.get(sessionId);
+    if (r) {
+      return {
+        sessionId,
+        scenarioId: r.scenario.id,
+        language: r.language,
+        status: r.engine.status,
+        transcript: r.engine.transcript,
+        report: r.engine.report,
+        lastSeq: r.events.length,
+      };
+    }
+    const stored = this.deps.store.session(sessionId);
+    if (!stored) throw new HubError("NOT_FOUND", `unknown session: ${sessionId}`);
     return {
       sessionId,
-      scenarioId: r.scenario.id,
-      language: r.language,
-      status: r.engine.status,
-      transcript: r.engine.transcript,
-      report: r.engine.report,
-      lastSeq: r.events.length,
+      scenarioId: stored.scenarioId,
+      language: stored.language,
+      status: "ended",
+      transcript: stored.transcript,
+      report: stored.report,
+      lastSeq: this.deps.store.events(sessionId).length,
     };
   }
 
+  history(limit?: number): SessionSummary[] {
+    return this.deps.store.list(limit);
+  }
+
+  remove(sessionId: string): void {
+    if (this.live.has(sessionId)) {
+      throw new HubError("CONFLICT", "end the session before deleting it");
+    }
+    if (!this.deps.store.remove(sessionId)) {
+      throw new HubError("NOT_FOUND", `unknown session: ${sessionId}`);
+    }
+  }
+
   say(sessionId: string, text: string): void {
-    const r = this.get(sessionId);
+    const r = this.getLive(sessionId);
     try {
       r.engine.submitUserTurn(text);
     } catch (err) {
@@ -129,15 +175,19 @@ export class SessionHub {
   }
 
   raiseHand(sessionId: string): boolean {
-    return this.get(sessionId).engine.raiseHand();
+    return this.getLive(sessionId).engine.raiseHand();
   }
 
   /**
    * Ends the session after the in-flight turn (the engine serializes it) and writes the
-   * report. Resolves once the session has fully ended.
+   * report. Resolves once the session has fully ended. Ending a stored session is a no-op.
    */
   end(sessionId: string): Promise<void> {
-    const r = this.get(sessionId);
+    const r = this.live.get(sessionId);
+    if (!r) {
+      this.state(sessionId); // throws NOT_FOUND for unknown ids
+      return Promise.resolve();
+    }
     const ending = r.engine.end().catch((err: unknown) => {
       console.error("[session] end failed", err);
     });
@@ -147,7 +197,10 @@ export class SessionHub {
 
   /** Resolves once the session has stopped generating (waiting for the user or ended). */
   idle(sessionId: string): Promise<void> {
-    return this.get(sessionId).running;
+    const r = this.live.get(sessionId);
+    if (r) return r.running;
+    this.state(sessionId); // NOT_FOUND for unknown ids
+    return Promise.resolve();
   }
 
   /** Replays events with seq > afterSeq, then follows live ones until aborted or ended. */
@@ -156,7 +209,15 @@ export class SessionHub {
     afterSeq: number,
     signal?: AbortSignal,
   ): AsyncGenerator<SessionEvent> {
-    const r = this.get(sessionId);
+    const r = this.live.get(sessionId);
+    if (!r) {
+      this.state(sessionId); // NOT_FOUND for unknown ids
+      for (const event of this.deps.store.events(sessionId, afterSeq)) {
+        if (signal?.aborted) return;
+        yield event;
+      }
+      return;
+    }
     let next = Math.max(0, afterSeq); // seq is 1-based and gap-free: events[seq - 1]
     while (!signal?.aborted) {
       while (next < r.events.length) {
@@ -172,13 +233,16 @@ export class SessionHub {
     }
   }
 
-  private get(sessionId: string): SessionRecord {
-    const r = this.sessions.get(sessionId);
-    if (!r) throw new HubError("NOT_FOUND", `unknown session: ${sessionId}`);
-    return r;
+  private getLive(sessionId: string): LiveSession {
+    const r = this.live.get(sessionId);
+    if (r) return r;
+    if (this.deps.store.session(sessionId)) {
+      throw new HubError("CONFLICT", "this session has already ended");
+    }
+    throw new HubError("NOT_FOUND", `unknown session: ${sessionId}`);
   }
 
-  private kick(r: SessionRecord): void {
+  private kick(r: LiveSession): void {
     r.running = r.running
       .then(() => r.engine.runUntilUser())
       .catch((err: unknown) => {

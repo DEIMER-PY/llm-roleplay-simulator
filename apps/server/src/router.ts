@@ -1,8 +1,9 @@
-import { LanguageSchema } from "@sim/contracts";
+import { LanguageSchema, LlmSettingsPatchSchema } from "@sim/contracts";
 import { scenarios } from "@sim/scenarios";
 import { initTRPC, TRPCError, tracked } from "@trpc/server";
 import { z } from "zod";
 import { HubError, type SessionHub } from "./hub.ts";
+import type { LlmRuntime } from "./llm-runtime.ts";
 
 const t = initTRPC.context<object>().create();
 
@@ -17,7 +18,19 @@ function guard<T>(fn: () => T): T {
   }
 }
 
-export function createAppRouter(hub: SessionHub) {
+/** Provider calls fail with the provider's own message; report it as a bad request. */
+async function upstream<T>(fn: () => T | Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (err) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: err instanceof Error ? err.message : String(err),
+    });
+  }
+}
+
+export function createAppRouter(hub: SessionHub, runtime: LlmRuntime) {
   return t.router({
     scenarios: t.router({
       list: t.procedure.query(() => scenarios),
@@ -51,6 +64,23 @@ export function createAppRouter(hub: SessionHub) {
             yield tracked(String(event.seq), event);
           }
         }),
+    }),
+    history: t.router({
+      list: t.procedure.query(() => hub.history()),
+      remove: t.procedure.input(SessionInput).mutation(({ input }) => {
+        guard(() => hub.remove(input.sessionId));
+        return { ok: true as const };
+      }),
+    }),
+    settings: t.router({
+      get: t.procedure.query(() => runtime.view()),
+      update: t.procedure
+        .input(LlmSettingsPatchSchema)
+        .mutation(({ input }) => upstream(() => runtime.update(input))),
+      /** Lists the provider's models; with input, tests a config before saving it. */
+      models: t.procedure
+        .input(LlmSettingsPatchSchema.optional())
+        .mutation(({ input }) => upstream(() => runtime.models(input))),
     }),
   });
 }

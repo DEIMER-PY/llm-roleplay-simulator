@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { HubError } from "../src/hub.ts";
-import { testHub } from "./helpers.ts";
+import { testHub, testStack } from "./helpers.ts";
 
 describe("SessionHub", () => {
   it("runs a panel until the candidate must answer", async () => {
@@ -79,5 +79,18 @@ describe("SessionHub", () => {
     await Promise.all([hub.end(sessionId), hub.end(sessionId)]);
     const ended = hub.state(sessionId);
     expect(ended.status).toBe("ended");
+  });
+
+  it("serves a finished session from the store exactly as it was streamed", async () => {
+    const { hub, store } = testStack();
+    const { sessionId } = hub.create("incident-benchmark", "es");
+    await hub.idle(sessionId);
+    const live: number[] = [];
+    for await (const e of hub.events(sessionId, 0)) live.push(e.seq);
+    expect(store.events(sessionId).map((e) => e.seq)).toEqual(live);
+    const state = hub.state(sessionId);
+    expect(state.status).toBe("ended");
+    expect(state.transcript.length).toBeGreaterThan(0);
+    expect(state.report).toMatch(/^## Informe/);
   });
 });

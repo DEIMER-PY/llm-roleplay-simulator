@@ -9,3 +9,7 @@ dist/
 *.sqlite-journal
 .superpowers/
 .playwright-mcp/
+data/
+*.db
+*.db-wal
+*.db-shm
