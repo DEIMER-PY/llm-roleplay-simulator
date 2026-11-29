@@ -2,6 +2,7 @@ import {
   type CallMetrics,
   type DirectorDecision,
   type Language,
+  type ModelRef,
   type PersonaDefinition,
   type ScenarioDefinition,
   type SessionEventInput,
@@ -11,11 +12,13 @@ import {
 } from "@sim/contracts";
 import type { ResilientDirector } from "../director/resilient.ts";
 import { NotUsersTurnError } from "../errors.ts";
-import type { Clock, EventPublisher, IdFactory, LlmPort } from "../ports.ts";
+import type { Clock, EventPublisher, IdFactory, LlmPort, LlmStream } from "../ports.ts";
 import { composePrompt } from "../prompt/composer.ts";
+import { composeReportPrompt } from "../prompt/report.ts";
 import { Floor } from "./floor.ts";
 
-export type SessionStatus = "running" | "awaiting_user" | "ended";
+export type SessionStatus = "running" | "awaiting_user" | "closing" | "ended";
+type EndReason = "max_turns" | "closed";
 
 interface GenerationResult {
   text: string;
@@ -33,6 +36,8 @@ export interface SessionEngineDeps {
   publisher: EventPublisher;
   clock: Clock;
   newId: IdFactory;
+  /** Model that writes the end-of-session report; without it the session ends silently. */
+  reporter?: ModelRef;
 }
 
 /**
@@ -46,6 +51,7 @@ export class SessionEngine {
   private handRaised = false;
   private seq = 0;
   private queue: Promise<void> = Promise.resolve();
+  private reportText = "";
 
   constructor(private readonly deps: SessionEngineDeps) {}
 
@@ -55,6 +61,11 @@ export class SessionEngine {
 
   get status(): SessionStatus {
     return this.currentStatus;
+  }
+
+  /** Final report text (empty until/unless a reporter produced one). */
+  get report(): string {
+    return this.reportText;
   }
 
   get floorHolder(): Speaker | null {
@@ -91,8 +102,17 @@ export class SessionEngine {
 
   /** Runs one director decision + turn. Concurrent calls are queued, never interleaved. */
   step(): Promise<void> {
-    const run = this.queue.then(() => this.runStep());
-    this.queue = run.catch(() => {}); // a failed step must not block the following ones
+    return this.enqueue(() => this.runStep());
+  }
+
+  /** Ends the session on the user's request, after any in-flight turn. Idempotent. */
+  end(): Promise<void> {
+    return this.enqueue(() => this.finish("closed"));
+  }
+
+  private enqueue(task: () => Promise<void>): Promise<void> {
+    const run = this.queue.then(task);
+    this.queue = run.catch(() => {}); // a failed task must not block the following ones
     return run;
   }
 
@@ -112,9 +132,7 @@ export class SessionEngine {
     this.emit({ type: "director.decided", decision, source });
 
     if (decision.intent === "close") {
-      this.currentStatus = "ended";
-      const reason = decision.reason === "max_turns" ? "max_turns" : "closed";
-      this.emit({ type: "session.ended", reason });
+      await this.finish(decision.reason === "max_turns" ? "max_turns" : "closed");
       return;
     }
     if (decision.nextSpeaker === USER) {
@@ -155,32 +173,73 @@ export class SessionEngine {
       startedAt,
       endedAt: clock.now(),
       error,
+      metrics,
     });
     this.emit({ type: "turn.ended", turnId, metrics, error });
   }
 
-  /**
-   * Streams the persona's reply. Model/gateway failures are captured as `error`;
-   * publisher failures propagate so they are never blamed on the model.
-   */
-  private async generate(
+  private async finish(reason: EndReason): Promise<void> {
+    if (this.currentStatus === "closing" || this.currentStatus === "ended") return;
+    this.currentStatus = "closing";
+    try {
+      await this.writeReport();
+    } finally {
+      this.currentStatus = "ended";
+      this.emit({ type: "session.ended", reason });
+    }
+  }
+
+  private async writeReport(): Promise<void> {
+    const { scenario, language, llm, reporter } = this.deps;
+    if (!reporter) return;
+    const result = await this.pump(
+      () =>
+        llm.streamText({
+          model: reporter,
+          messages: composeReportPrompt({ scenario, language, transcript: this.turns }),
+        }),
+      (text) => this.emit({ type: "report.delta", text }),
+    );
+    this.reportText = result.text;
+    this.emit({ type: "report.ended", error: result.error });
+  }
+
+  private generate(
     persona: PersonaDefinition,
     decision: DirectorDecision,
     turnId: string,
   ): Promise<GenerationResult> {
     const { scenario, language, llm } = this.deps;
+    return this.pump(
+      () =>
+        llm.streamText({
+          model: persona.model,
+          messages: composePrompt({
+            scenario,
+            persona,
+            language,
+            decision,
+            transcript: this.turns,
+          }),
+        }),
+      (text) => this.emit({ type: "turn.delta", turnId, text }),
+    );
+  }
+
+  /**
+   * Consumes a model stream, forwarding each chunk. Model/gateway failures are captured as
+   * `error`; failures inside `onDelta` (the publisher) propagate so they are never blamed on
+   * the model.
+   */
+  private async pump(
+    open: () => LlmStream,
+    onDelta: (text: string) => void,
+  ): Promise<GenerationResult> {
     let text = "";
     let iterator: AsyncIterator<string>;
     let metrics: Promise<CallMetrics | undefined>;
     try {
-      const messages = composePrompt({
-        scenario,
-        persona,
-        language,
-        decision,
-        transcript: this.turns,
-      });
-      const stream = llm.streamText({ model: persona.model, messages });
+      const stream = open();
       metrics = stream.metrics.then(
         (m) => m,
         () => undefined,
@@ -199,7 +258,7 @@ export class SessionEngine {
       }
       if (next.done) break;
       text += next.value;
-      this.emit({ type: "turn.delta", turnId, text: next.value });
+      onDelta(next.value);
     }
     return { text, metrics: await metrics };
   }

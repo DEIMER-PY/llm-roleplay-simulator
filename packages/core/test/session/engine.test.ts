@@ -1,4 +1,4 @@
-import type { ScenarioDefinition, SessionEvent } from "@sim/contracts";
+import type { ModelRef, ScenarioDefinition, SessionEvent } from "@sim/contracts";
 import { describe, expect, it, vi } from "vitest";
 import { HeuristicDirector } from "../../src/director/heuristic.ts";
 import { ResilientDirector } from "../../src/director/resilient.ts";
@@ -20,18 +20,21 @@ function setup(
   scripts: Record<string, string[][]> = {},
   opts: FakeLlmOptions = {},
   failOnce?: SessionEvent["type"],
+  reporter?: ModelRef,
 ) {
   const publisher = collectEvents(failOnce);
+  const llm = new FakeLlm(scripts, opts);
   const engine = new SessionEngine({
     scenario,
     language: "es",
     director: new ResilientDirector(new HeuristicDirector(), new HeuristicDirector(), "heuristic"),
-    llm: new FakeLlm(scripts, opts),
+    llm,
     publisher,
     clock: counterClock(),
     newId: counterIds(),
+    reporter,
   });
-  return { engine, events: publisher.events };
+  return { engine, events: publisher.events, llm };
 }
 
 const types = (events: SessionEvent[]) => events.map((e) => e.type);
@@ -179,5 +182,81 @@ describe("SessionEngine", () => {
     expect(engine.raiseHand()).toBe(true);
     await engine.runUntilUser();
     expect(engine.status).toBe("awaiting_user");
+  });
+
+  describe("ending", () => {
+    const reporter: ModelRef = { kind: "model", id: "judge" };
+
+    it("stores per-turn metrics in the transcript", async () => {
+      const { engine } = setup(observerPair());
+      await engine.step();
+      expect(engine.transcript[0]?.metrics).toEqual({ model: "a", ttftMs: 1, durationMs: 2 });
+    });
+
+    it("end() without a reporter closes the session immediately", async () => {
+      const { engine, events } = setup(observerPair());
+      await engine.step();
+      await engine.end();
+      expect(engine.status).toBe("ended");
+      expect(types(events).slice(-1)).toEqual(["session.ended"]);
+      expect(events.at(-1)).toMatchObject({ reason: "closed" });
+    });
+
+    it("streams the report before session.ended when a reporter is set", async () => {
+      const { engine, events, llm } = setup(
+        observerPair(),
+        { judge: [["## Ve", "redicto"]] },
+        {},
+        undefined,
+        reporter,
+      );
+      await engine.step();
+      await engine.end();
+      expect(types(events).slice(-4)).toEqual([
+        "report.delta",
+        "report.delta",
+        "report.ended",
+        "session.ended",
+      ]);
+      expect(engine.report).toBe("## Veredicto");
+      expect(llm.calls.at(-1)?.model).toEqual(reporter);
+    });
+
+    it("also reports when the session reaches max_turns", async () => {
+      const { engine, events } = setup(observerPair(2), {}, {}, undefined, reporter);
+      await engine.runUntilUser();
+      expect(types(events).slice(-3)).toEqual(["report.delta", "report.ended", "session.ended"]);
+      expect(events.at(-1)).toMatchObject({ reason: "max_turns" });
+    });
+
+    it("captures a reporter failure and still ends", async () => {
+      const { engine, events } = setup(
+        observerPair(),
+        { judge: [["x", "y"]] },
+        { failAfter: { personaId: "judge", chunks: 1 } },
+        undefined,
+        reporter,
+      );
+      await engine.end();
+      expect(events.at(-2)).toMatchObject({ type: "report.ended", error: "upstream 503" });
+      expect(engine.status).toBe("ended");
+    });
+
+    it("end() is idempotent and stops further steps", async () => {
+      const { engine, events } = setup(observerPair());
+      await engine.end();
+      await engine.end();
+      await engine.step();
+      expect(types(events)).toEqual(["session.ended"]);
+    });
+
+    it("end() works while awaiting the user", async () => {
+      const { engine } = setup(sampleScenario({ rules: { maxConsecutiveAiTurns: 1 } }));
+      await engine.runUntilUser();
+      expect(engine.status).toBe("awaiting_user");
+      await engine.end();
+      expect(engine.status).toBe("ended");
+      expect(() => engine.submitUserTurn("hola")).toThrow(NotUsersTurnError);
+    });
   });
 });

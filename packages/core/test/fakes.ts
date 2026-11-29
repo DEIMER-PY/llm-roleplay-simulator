@@ -64,6 +64,7 @@ export interface FakeLlmOptions {
 /** Scripted LlmPort: each call for a model id streams that id's next scripted line. */
 export class FakeLlm implements LlmPort {
   private readonly cursor = new Map<string, number>();
+  readonly calls: { model: ModelRef; messages: ChatMessage[] }[] = [];
 
   constructor(
     private readonly scripts: Record<string, string[][]>,
@@ -71,6 +72,7 @@ export class FakeLlm implements LlmPort {
   ) {}
 
   streamText(req: { model: ModelRef; messages: ChatMessage[] }): LlmStream {
+    this.calls.push(req);
     const id = req.model.id;
     const i = this.cursor.get(id) ?? 0;
     this.cursor.set(id, i + 1);

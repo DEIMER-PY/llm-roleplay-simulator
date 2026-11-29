@@ -1,14 +1,14 @@
-import {
-  type DirectorDecision,
-  type Language,
-  type PersonaDefinition,
-  type ScenarioDefinition,
-  type Speaker,
-  type Turn,
-  type TurnIntent,
-  USER,
+import type {
+  DirectorDecision,
+  Language,
+  PersonaDefinition,
+  ScenarioDefinition,
+  Speaker,
+  Turn,
+  TurnIntent,
 } from "@sim/contracts";
 import type { ChatMessage } from "../ports.ts";
+import { speakerName } from "./transcript.ts";
 
 interface Copy {
   rules: string;
@@ -24,7 +24,6 @@ interface Copy {
   language: string;
   intents: Record<TurnIntent, string>;
   addressing: string;
-  userLabel: string;
 }
 
 /** The only place where fixed prompt wording lives. */
@@ -55,7 +54,6 @@ export const COPY: Record<Language, Copy> = {
       close: "Cierra la sesión con una conclusión breve.",
     },
     addressing: "Dirígete a",
-    userLabel: "Usuario",
   },
   en: {
     rules:
@@ -83,7 +81,6 @@ export const COPY: Record<Language, Copy> = {
       close: "Close the session with a brief conclusion.",
     },
     addressing: "Address",
-    userLabel: "User",
   },
 };
 
@@ -99,8 +96,7 @@ export interface ComposePromptInput {
 export function composePrompt(input: ComposePromptInput): ChatMessage[] {
   const { scenario, persona, language, decision, transcript, maxTranscriptTurns = 20 } = input;
   const copy = COPY[language];
-  const nameOf = (s: Speaker) =>
-    s === USER ? copy.userLabel : (scenario.cast.find((p) => p.id === s)?.name ?? s);
+  const nameOf = (s: Speaker) => speakerName(scenario, language, s);
 
   const t = persona.traits;
   const personaLines = [

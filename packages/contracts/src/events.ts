@@ -38,6 +38,9 @@ export const SessionEventSchema = z.discriminatedUnion("type", [
     type: z.literal("session.ended"),
     reason: z.enum(["max_turns", "closed", "aborted"]),
   }),
+  /** Final report (evaluation, debate summary, glossary or benchmark verdict), streamed. */
+  z.object({ ...base, type: z.literal("report.delta"), text: z.string() }),
+  z.object({ ...base, type: z.literal("report.ended"), error: z.string().optional() }),
 ]);
 export type SessionEvent = z.infer<typeof SessionEventSchema>;
 /** Distributive Omit so each union member keeps its own fields. */

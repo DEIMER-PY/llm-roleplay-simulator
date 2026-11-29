@@ -15,3 +15,12 @@ describe("SessionEventSchema", () => {
     expect(SessionEventSchema.safeParse({ type: "nope", seq: 1 }).success).toBe(false);
   });
 });
+
+describe("report events", () => {
+  it("parses report.delta and report.ended", () => {
+    expect(SessionEventSchema.parse({ type: "report.delta", seq: 9, text: "## " }).type).toBe(
+      "report.delta",
+    );
+    expect(SessionEventSchema.parse({ type: "report.ended", seq: 10 }).type).toBe("report.ended");
+  });
+});

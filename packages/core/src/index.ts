@@ -3,9 +3,11 @@ export {
   type DirectorContext,
 } from "./director/context.ts";
 export { HeuristicDirector, pickHeuristic } from "./director/heuristic.ts";
+export { LlmDirector, parseDirectorReply } from "./director/llm-director.ts";
 export { type DirectorOutcome, ResilientDirector } from "./director/resilient.ts";
 export { enforceTurnRules } from "./director/turn-rules.ts";
 export { FloorBusyError, NotUsersTurnError } from "./errors.ts";
+export { collectText } from "./llm/collect.ts";
 export type {
   AbortSignalLike,
   CallMetrics,
@@ -18,4 +20,6 @@ export type {
   LlmStream,
 } from "./ports.ts";
 export { COPY, type ComposePromptInput, composePrompt } from "./prompt/composer.ts";
+export { composeReportPrompt, REPORT_COPY } from "./prompt/report.ts";
+export { speakerName, transcriptLines } from "./prompt/transcript.ts";
 export { SessionEngine, type SessionEngineDeps, type SessionStatus } from "./session/engine.ts";

@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import { COPY, composePrompt } from "../../src/prompt/composer.ts";
 import { persona, sampleScenario, turn } from "../fakes.ts";
 
-const scenario = sampleScenario({ cast: [persona("lead", "Lucía"), persona("pm", "Pablo")] });
-const lead = scenario.cast[0]!;
+const lead = persona("lead", "Lucía");
+const scenario = sampleScenario({ cast: [lead, persona("pm", "Pablo")] });
 const decision: DirectorDecision = { nextSpeaker: "lead", intent: "ask", reason: "x" };
 const compose = (over: Partial<Parameters<typeof composePrompt>[0]> = {}) =>
   composePrompt({ scenario, persona: lead, language: "es", decision, transcript: [], ...over });

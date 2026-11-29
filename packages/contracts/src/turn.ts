@@ -23,6 +23,14 @@ export const DirectorDecisionSchema = z.object({
 });
 export type DirectorDecision = z.infer<typeof DirectorDecisionSchema>;
 
+export const CallMetricsSchema = z.object({
+  model: z.string(),
+  ttftMs: z.number().nonnegative(),
+  durationMs: z.number().nonnegative(),
+  outputTokens: z.number().int().nonnegative().optional(),
+});
+export type CallMetrics = z.infer<typeof CallMetricsSchema>;
+
 export const TurnSchema = z.object({
   id: z.string().min(1),
   speaker: SpeakerSchema,
@@ -32,13 +40,6 @@ export const TurnSchema = z.object({
   startedAt: z.number(),
   endedAt: z.number(),
   error: z.string().optional(),
+  metrics: CallMetricsSchema.optional(),
 });
 export type Turn = z.infer<typeof TurnSchema>;
-
-export const CallMetricsSchema = z.object({
-  model: z.string(),
-  ttftMs: z.number().nonnegative(),
-  durationMs: z.number().nonnegative(),
-  outputTokens: z.number().int().nonnegative().optional(),
-});
-export type CallMetrics = z.infer<typeof CallMetricsSchema>;
