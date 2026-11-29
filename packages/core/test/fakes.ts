@@ -57,6 +57,8 @@ export function turn(speaker: Speaker, addressing?: Speaker, text = "..."): Turn
 export interface FakeLlmOptions {
   failAfter?: { personaId: string; chunks: number };
   gate?: { personaId: string; afterChunks: number; until: Promise<void> };
+  /** Rejects the metrics promise, as a real SDK may do when the stream fails. */
+  metricsRejectFor?: string;
 }
 
 /** Scripted LlmPort: each call for a model id streams that id's next scripted line. */
@@ -81,7 +83,11 @@ export class FakeLlm implements LlmPort {
         yield chunk;
       }
     }
-    return { textStream: gen(), metrics: Promise.resolve({ model: id, ttftMs: 1, durationMs: 2 }) };
+    const metrics =
+      this.opts.metricsRejectFor === id
+        ? Promise.reject(new Error("no usage"))
+        : Promise.resolve({ model: id, ttftMs: 1, durationMs: 2 });
+    return { textStream: gen(), metrics };
   }
 }
 
@@ -93,9 +99,22 @@ export function deferred() {
   return { promise, resolve: () => resolve() };
 }
 
-export function collectEvents(): EventPublisher & { events: SessionEvent[] } {
+/** Collects events; `failOnce` makes the first publish of that event type throw. */
+export function collectEvents(
+  failOnce?: SessionEvent["type"],
+): EventPublisher & { events: SessionEvent[] } {
   const events: SessionEvent[] = [];
-  return { events, publish: (e) => void events.push(e) };
+  let armed = failOnce !== undefined;
+  return {
+    events,
+    publish: (e) => {
+      if (armed && e.type === failOnce) {
+        armed = false;
+        throw new Error(`subscriber failed on ${e.type}`);
+      }
+      events.push(e);
+    },
+  };
 }
 
 export function counterClock(): Clock {

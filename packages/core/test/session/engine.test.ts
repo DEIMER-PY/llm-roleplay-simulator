@@ -19,8 +19,9 @@ function setup(
   scenario: ScenarioDefinition,
   scripts: Record<string, string[][]> = {},
   opts: FakeLlmOptions = {},
+  failOnce?: SessionEvent["type"],
 ) {
-  const publisher = collectEvents();
+  const publisher = collectEvents(failOnce);
   const engine = new SessionEngine({
     scenario,
     language: "es",
@@ -135,5 +136,48 @@ describe("SessionEngine", () => {
     const secondStart = types(events).lastIndexOf("turn.started");
     expect(engine.transcript.map((t) => t.speaker)).toEqual(["a", "b"]);
     expect(firstEnd).toBeLessThan(secondStart);
+  });
+
+  it("recovers after a publisher failure", async () => {
+    const { engine } = setup(observerPair(), {}, {}, "director.decided");
+    await expect(engine.step()).rejects.toThrow("subscriber failed");
+    await engine.step();
+    expect(engine.transcript).toHaveLength(1);
+  });
+
+  it("releases the floor when publishing turn.started fails", async () => {
+    const { engine } = setup(observerPair(), {}, {}, "turn.started");
+    await expect(engine.step()).rejects.toThrow("subscriber failed");
+    expect(engine.floorHolder).toBeNull();
+    await engine.step();
+    expect(engine.transcript.at(-1)?.speaker).toBeDefined();
+  });
+
+  it("does not leak a rejected metrics promise when the stream fails", async () => {
+    const { engine, events } = setup(
+      observerPair(),
+      { a: [["Ho", "la"]] },
+      { failAfter: { personaId: "a", chunks: 1 }, metricsRejectFor: "a" },
+    );
+    await engine.step();
+    expect(events.at(-1)).toMatchObject({ type: "turn.ended", error: "upstream 503" });
+  });
+
+  it("ignores a raised hand from an observer", () => {
+    const { engine, events } = setup(observerPair());
+    expect(engine.raiseHand()).toBe(false);
+    expect(events).toHaveLength(0);
+  });
+
+  it("lets the audience speak only after raising a hand", async () => {
+    const { engine } = setup(sampleScenario({ userRole: "audience", rules: { maxTurns: 6 } }));
+    await engine.step();
+    await engine.step();
+    await engine.step();
+    await engine.step();
+    expect(engine.status).toBe("running");
+    expect(engine.raiseHand()).toBe(true);
+    await engine.runUntilUser();
+    expect(engine.status).toBe("awaiting_user");
   });
 });

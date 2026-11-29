@@ -21,4 +21,8 @@ describe("ScenarioDefinitionSchema", () => {
     const r = ScenarioDefinitionSchema.safeParse({ ...scenarioInput(), languages: [] });
     expect(r.success).toBe(false);
   });
+  it("accepts the audience role", () => {
+    const r = ScenarioDefinitionSchema.safeParse({ ...scenarioInput(), userRole: "audience" });
+    expect(r.success).toBe(true);
+  });
 });

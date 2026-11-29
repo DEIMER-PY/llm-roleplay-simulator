@@ -17,7 +17,8 @@ export const ScenarioDefinitionSchema = z.object({
   title: LocalizedTextSchema,
   premise: LocalizedTextSchema,
   languages: z.array(LanguageSchema).min(1),
-  userRole: z.enum(["participant", "observer"]),
+  /** participant: speaks and is prompted regularly; audience: speaks only after raising a hand; observer: never speaks. */
+  userRole: z.enum(["participant", "audience", "observer"]),
   cast: z
     .array(PersonaDefinitionSchema)
     .min(2)

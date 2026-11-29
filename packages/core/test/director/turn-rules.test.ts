@@ -64,10 +64,9 @@ describe("enforceTurnRules", () => {
     const c = ctx({ transcript: [turn("pm", "user"), turn("lead", "pm")] });
     expect(enforceTurnRules(ask("lead"), c, fallback)).toBe(FALLBACK);
   });
-  it("6. allows a speaker who was just addressed", () => {
-    const c = ctx({ transcript: [turn("lead", "pm"), turn("pm", "lead")] });
-    const proposed = ask("lead");
-    expect(enforceTurnRules(proposed, c, fallback)).toBe(proposed);
+  it("6. blocks the same speaker even when it addressed itself", () => {
+    const c = ctx({ transcript: [turn("pm"), turn("lead", "lead")] });
+    expect(enforceTurnRules(ask("lead"), c, fallback)).toBe(FALLBACK);
   });
   it("7. enforces fairness inside the window", () => {
     const c = ctx({
@@ -78,8 +77,53 @@ describe("enforceTurnRules", () => {
   });
   it("8. keeps a valid proposal", () => {
     const proposed = ask("pm");
-    expect(enforceTurnRules(proposed, ctx({ transcript: [turn("lead")] }), fallback)).toBe(
+    expect(enforceTurnRules(proposed, ctx({ transcript: [turn("lead")] }), fallback)).toEqual(
       proposed,
     );
+  });
+});
+
+describe("enforceTurnRules normalization", () => {
+  const keep = (d: DirectorDecision, c = ctx({ transcript: [turn("lead")] })) =>
+    enforceTurnRules(d, c, fallback);
+  it("drops an unknown addressee", () => {
+    expect(keep(ask("pm", "ghost")).addressing).toBeUndefined();
+  });
+  it("drops self-addressing", () => {
+    expect(keep(ask("pm", "pm")).addressing).toBeUndefined();
+  });
+  it("drops addressing the user when the user cannot speak", () => {
+    const c = ctx({
+      scenario: sampleScenario({ userRole: "observer" }),
+      transcript: [turn("lead")],
+    });
+    expect(keep(ask("pm", "user"), c).addressing).toBeUndefined();
+  });
+  it("does not let a director close before max_turns", () => {
+    expect(keep({ nextSpeaker: "pm", intent: "close", reason: "llm" }).intent).toBe("follow_up");
+  });
+  it("does not let a persona yield", () => {
+    expect(keep({ nextSpeaker: "pm", intent: "yield_to_user", reason: "llm" }).intent).toBe(
+      "follow_up",
+    );
+  });
+  it("marks a hand-over to the user as yield_to_user", () => {
+    expect(keep(ask("user")).intent).toBe("yield_to_user");
+  });
+});
+
+describe("audience role", () => {
+  const audience = sampleScenario({ userRole: "audience" });
+  it("gives the floor when the hand is raised", () => {
+    const c = ctx({ scenario: audience, handRaised: true });
+    expect(enforceTurnRules(ask("pm"), c, fallback).nextSpeaker).toBe("user");
+  });
+  it("never forces a user turn", () => {
+    const c = ctx({ scenario: audience, transcript: [turn("lead"), turn("pm"), turn("hr")] });
+    expect(enforceTurnRules(ask("lead"), c, fallback).nextSpeaker).toBe("lead");
+  });
+  it("does not hand the floor to the user without a raised hand", () => {
+    const c = ctx({ scenario: audience, transcript: [turn("lead")] });
+    expect(enforceTurnRules(ask("user"), c, fallback)).toBe(FALLBACK);
   });
 });

@@ -17,6 +17,14 @@ import { Floor } from "./floor.ts";
 
 export type SessionStatus = "running" | "awaiting_user" | "ended";
 
+interface GenerationResult {
+  text: string;
+  metrics?: CallMetrics;
+  error?: string;
+}
+
+const errorMessage = (err: unknown) => (err instanceof Error ? err.message : String(err));
+
 export interface SessionEngineDeps {
   scenario: ScenarioDefinition;
   language: Language;
@@ -53,9 +61,14 @@ export class SessionEngine {
     return this.floor.holder;
   }
 
-  raiseHand(): void {
+  /** Returns false (and emits nothing) when the user cannot take the floor right now. */
+  raiseHand(): boolean {
+    if (this.deps.scenario.userRole === "observer" || this.currentStatus !== "running") {
+      return false;
+    }
     this.handRaised = true;
     this.emit({ type: "hand.raised" });
+    return true;
   }
 
   submitUserTurn(text: string): Turn {
@@ -78,8 +91,9 @@ export class SessionEngine {
 
   /** Runs one director decision + turn. Concurrent calls are queued, never interleaved. */
   step(): Promise<void> {
-    this.queue = this.queue.then(() => this.runStep());
-    return this.queue;
+    const run = this.queue.then(() => this.runStep());
+    this.queue = run.catch(() => {}); // a failed step must not block the following ones
+    return run;
   }
 
   async runUntilUser(): Promise<void> {
@@ -112,41 +126,26 @@ export class SessionEngine {
   }
 
   private async speak(persona: PersonaDefinition, decision: DirectorDecision): Promise<void> {
-    const { scenario, language, llm, clock } = this.deps;
+    const { clock } = this.deps;
     const turnId = this.deps.newId();
     const startedAt = clock.now();
-    let text = "";
-    let metrics: CallMetrics | undefined;
-    let error: string | undefined;
 
     this.floor.take(persona.id);
-    this.emit({
-      type: "turn.started",
-      turnId,
-      speaker: persona.id,
-      addressing: decision.addressing,
-      intent: decision.intent,
-    });
+    let result: GenerationResult;
     try {
-      const messages = composePrompt({
-        scenario,
-        persona,
-        language,
-        decision,
-        transcript: this.turns,
+      this.emit({
+        type: "turn.started",
+        turnId,
+        speaker: persona.id,
+        addressing: decision.addressing,
+        intent: decision.intent,
       });
-      const stream = llm.streamText({ model: persona.model, messages });
-      for await (const chunk of stream.textStream) {
-        text += chunk;
-        this.emit({ type: "turn.delta", turnId, text: chunk });
-      }
-      metrics = await stream.metrics;
-    } catch (err) {
-      error = err instanceof Error ? err.message : String(err);
+      result = await this.generate(persona, decision, turnId);
     } finally {
       this.floor.release(persona.id);
     }
 
+    const { text, metrics, error } = result;
     this.turns.push({
       id: turnId,
       speaker: persona.id,
@@ -158,6 +157,51 @@ export class SessionEngine {
       error,
     });
     this.emit({ type: "turn.ended", turnId, metrics, error });
+  }
+
+  /**
+   * Streams the persona's reply. Model/gateway failures are captured as `error`;
+   * publisher failures propagate so they are never blamed on the model.
+   */
+  private async generate(
+    persona: PersonaDefinition,
+    decision: DirectorDecision,
+    turnId: string,
+  ): Promise<GenerationResult> {
+    const { scenario, language, llm } = this.deps;
+    let text = "";
+    let iterator: AsyncIterator<string>;
+    let metrics: Promise<CallMetrics | undefined>;
+    try {
+      const messages = composePrompt({
+        scenario,
+        persona,
+        language,
+        decision,
+        transcript: this.turns,
+      });
+      const stream = llm.streamText({ model: persona.model, messages });
+      metrics = stream.metrics.then(
+        (m) => m,
+        () => undefined,
+      );
+      iterator = stream.textStream[Symbol.asyncIterator]();
+    } catch (err) {
+      return { text, error: errorMessage(err) };
+    }
+
+    for (;;) {
+      let next: IteratorResult<string>;
+      try {
+        next = await iterator.next();
+      } catch (err) {
+        return { text, error: errorMessage(err) };
+      }
+      if (next.done) break;
+      text += next.value;
+      this.emit({ type: "turn.delta", turnId, text: next.value });
+    }
+    return { text, metrics: await metrics };
   }
 
   private emit(event: SessionEventInput): void {

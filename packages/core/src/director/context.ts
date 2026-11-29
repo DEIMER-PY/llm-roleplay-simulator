@@ -21,9 +21,13 @@ export function lastTurn(transcript: readonly Turn[]): Turn | undefined {
 }
 
 export function isUserTurnDue(ctx: DirectorContext): "hand_raised" | "user_turn_due" | null {
-  if (ctx.scenario.userRole !== "participant") return null;
+  const role = ctx.scenario.userRole;
+  if (role === "observer") return null;
   if (ctx.handRaised) return "hand_raised";
-  if (aiTurnsSinceUser(ctx.transcript) >= ctx.scenario.rules.maxConsecutiveAiTurns) {
+  if (
+    role === "participant" &&
+    aiTurnsSinceUser(ctx.transcript) >= ctx.scenario.rules.maxConsecutiveAiTurns
+  ) {
     return "user_turn_due";
   }
   return null;
