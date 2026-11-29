@@ -15,6 +15,19 @@ module.exports = {
       to: { path: "^packages/(?!contracts/)" },
     },
     {
+      name: "llm-boundaries",
+      comment: "llm adapters may only use core ports and contracts among workspace packages",
+      severity: "error",
+      from: { path: "^packages/llm/src" },
+      to: { path: "^packages/(?!(llm|core|contracts)/)" },
+    },
+    {
+      name: "scenarios-is-data",
+      severity: "error",
+      from: { path: "^packages/scenarios/src" },
+      to: { path: "^packages/(?!(scenarios|contracts)/)" },
+    },
+    {
       name: "no-apps-imports",
       severity: "error",
       from: { path: "^packages/" },
