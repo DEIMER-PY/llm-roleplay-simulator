@@ -95,12 +95,12 @@ const REPORT_TEXT: Record<Lang, { title: string; turns: string; note: string }> 
   es: {
     title: "## Informe (modo demo sin API key)",
     turns: "intervenciones",
-    note: "Configura OMNIROUTE_API_KEY para obtener un análisis real generado por un modelo.",
+    note: "Elige un proveedor en Configuración para obtener un análisis real generado por un modelo.",
   },
   en: {
     title: "## Report (demo mode, no API key)",
     turns: "turns",
-    note: "Set OMNIROUTE_API_KEY to get a real model-written analysis.",
+    note: "Pick a provider in Settings to get a real model-written analysis.",
   },
 };
 

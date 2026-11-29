@@ -31,7 +31,14 @@ import { stopSpeaking, useVoiceOut } from "../../voice/useVoiceOut.ts";
 
 /** A running call: the table (stage) with its controls, and the conversation thread. */
 export default function CallRoom() {
-  const params = useLocalSearchParams<{ id: string; scenario: string; lang: string }>();
+  const params = useLocalSearchParams<{
+    id: string;
+    scenario: string;
+    lang: string;
+    /** Opened from the recordings list: don't read the whole call aloud. */
+    replay?: string;
+  }>();
+  const replay = params.replay === "1";
   const language: Language = LanguageSchema.catch("es").parse(params.lang);
   // The call speaks the language it was created in; the sidebar follows the UI setting.
   const t = UI[language];
@@ -45,7 +52,7 @@ export default function CallRoom() {
   const scenario = scenarios?.find((x) => x.id === params.scenario);
   const { room, connection, actionError, say, raiseHand, end } = useSession(params.id);
   const [draft, setDraft] = useState("");
-  const [voiceOn, setVoiceOn] = useState(true);
+  const [voiceOn, setVoiceOn] = useState(!replay);
   const [boardOn, setBoardOn] = useState(true);
   const list = useRef<FlatList<RoomTurn>>(null);
   const elapsed = useElapsed(room.status !== "ended");
@@ -178,7 +185,7 @@ export default function CallRoom() {
         <View style={s.livePill}>
           <View style={[s.liveDot, !live && { backgroundColor: studio.seatMuted }]} />
           <Text style={s.liveText}>
-            {live ? t.live : t.ended} {elapsed}
+            {live ? `${t.live} ${elapsed}` : replay ? t.replay : t.ended}
           </Text>
         </View>
       ) : null}
@@ -230,7 +237,11 @@ export default function CallRoom() {
     <ControlBar
       compact={compact}
       controls={controls}
-      status={{ live, label: live ? t.live : t.ended, elapsed }}
+      status={{
+        live,
+        label: live ? t.live : replay ? t.replay : t.ended,
+        elapsed: live ? elapsed : "",
+      }}
       end={live ? { label: t.controls.end, onPress: finish } : undefined}
     />
   );

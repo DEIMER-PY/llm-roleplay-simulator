@@ -1,7 +1,9 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import type { Language, ScenarioDefinition, ScenarioKind } from "@sim/contracts";
+import { router } from "expo-router";
 import type { ComponentProps } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useHistory } from "../api/useHistory.ts";
 import type { UiCopy } from "../i18n/ui.ts";
 import { font, radius, space, type Theme, type, useTheme } from "../ui/theme.ts";
 
@@ -27,7 +29,10 @@ interface Props {
   full?: boolean;
 }
 
-/** Workspace rail: channels grouped by kind, one per scenario, plus the language switch. */
+/**
+ * Workspace rail: channels grouped by kind (one per scenario), recordings of past calls,
+ * settings and the language switch.
+ */
 export function Sidebar({
   scenarios,
   activeId,
@@ -39,6 +44,15 @@ export function Sidebar({
   full = false,
 }: Props) {
   const s = styles(useTheme());
+  const history = useHistory();
+  const nameOf = (id: string) => scenarios.find((x) => x.id === id)?.title[language] ?? id;
+  const when = (ms: number) =>
+    new Date(ms).toLocaleString(language, {
+      day: "numeric",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
   return (
     <View style={[s.rail, full && s.full]}>
       <View style={s.brand}>
@@ -87,7 +101,59 @@ export function Sidebar({
             </View>
           );
         })}
+
+        <View style={s.group} accessibilityRole="list">
+          <View style={s.groupHead}>
+            <Ionicons name="recording-outline" size={14} color={s.groupText.color} />
+            <Text style={s.groupText}>{t.history}</Text>
+          </View>
+          {history.items.length === 0 ? <Text style={s.empty}>{t.noHistory}</Text> : null}
+          {history.items.slice(0, 12).map((h) => (
+            <View key={h.id} style={s.recording}>
+              <Pressable
+                onPress={() =>
+                  router.push({
+                    pathname: "/session/[id]",
+                    params: { id: h.id, scenario: h.scenarioId, lang: h.language, replay: "1" },
+                  })
+                }
+                accessibilityRole="button"
+                style={({ hovered }: { hovered?: boolean }) => [
+                  s.recordingMain,
+                  hovered && s.channelActive,
+                ]}
+              >
+                <Text style={s.channelText} numberOfLines={1}>
+                  {nameOf(h.scenarioId)}
+                </Text>
+                <Text style={s.recordingMeta} numberOfLines={1}>
+                  {when(h.createdAt)} · {t.historyTurns(h.turns)}
+                  {h.status === "interrupted" ? ` · ${t.interrupted}` : ""}
+                </Text>
+              </Pressable>
+              {h.status !== "live" ? (
+                <Pressable
+                  onPress={() => void history.remove(h.id)}
+                  accessibilityRole="button"
+                  accessibilityLabel={t.deleteCall}
+                  style={s.trash}
+                >
+                  <Ionicons name="trash-outline" size={14} color={s.recordingMeta.color} />
+                </Pressable>
+              ) : null}
+            </View>
+          ))}
+        </View>
       </ScrollView>
+
+      <Pressable
+        onPress={() => router.push("/settings")}
+        accessibilityRole="button"
+        style={({ hovered }: { hovered?: boolean }) => [s.settings, hovered && s.channelActive]}
+      >
+        <Ionicons name="settings-outline" size={16} color={s.groupText.color} />
+        <Text style={s.channelText}>{t.settings.open}</Text>
+      </Pressable>
 
       <View style={s.footer} accessibilityRole="radiogroup" accessibilityLabel={t.language}>
         {(["es", "en"] as Language[]).map((l) => (
@@ -160,6 +226,32 @@ const styles = (theme: Theme) =>
     hash: { color: theme.railText, fontFamily: font.body, fontSize: type.md, opacity: 0.6 },
     channelText: { color: theme.railText, fontFamily: font.body, fontSize: type.sm, flex: 1 },
     channelTextActive: { color: "#FFFFFF", fontFamily: font.bodyBold, opacity: 1 },
+    empty: {
+      color: theme.railText,
+      fontFamily: font.body,
+      fontSize: type.xs,
+      opacity: 0.6,
+      paddingHorizontal: space.sm,
+    },
+    recording: { flexDirection: "row", alignItems: "center" },
+    recordingMain: {
+      flex: 1,
+      paddingHorizontal: space.sm,
+      paddingVertical: 6,
+      borderRadius: radius.sm,
+    },
+    recordingMeta: { color: "#8796AA", fontFamily: font.body, fontSize: 11 },
+    trash: { padding: 6 },
+    settings: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: space.sm,
+      marginHorizontal: space.md,
+      marginTop: space.sm,
+      paddingHorizontal: space.sm,
+      paddingVertical: 8,
+      borderRadius: radius.sm,
+    },
     liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: "#E5484D" },
     footer: {
       flexDirection: "row",
