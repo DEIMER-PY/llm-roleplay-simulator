@@ -1,0 +1,13 @@
+# Free, self-hosted AI gateway. Open http://localhost:20128 to connect providers
+# (OpenRouter, Groq, NVIDIA NIM, Mistral, Z AI) and create an API key + combos
+# named persona-fast and persona-reasoning.
+services:
+  omniroute:
+    image: cheaperinference/omniroute:3.8.54
+    ports:
+      - "20128:20128"
+    volumes:
+      - omniroute-data:/app/data
+    restart: unless-stopped
+volumes:
+  omniroute-data:

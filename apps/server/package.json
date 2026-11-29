@@ -1,0 +1,30 @@
+{
+  "name": "@sim/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/router.ts"
+  },
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=.env src/main.ts",
+    "start": "tsx --env-file-if-exists=.env src/main.ts",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@hono/node-server": "2.1.11",
+    "@hono/trpc-server": "0.4.2",
+    "@sim/contracts": "workspace:*",
+    "@sim/core": "workspace:*",
+    "@sim/llm": "workspace:*",
+    "@sim/scenarios": "workspace:*",
+    "@trpc/server": "11.32.2",
+    "hono": "4.13.23",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "tsx": "4.23.15"
+  }
+}
