@@ -14,6 +14,7 @@ interface ReportCopy {
   system: string;
   tasks: Record<ReportKind, string>;
   metricsHeader: string;
+  transcriptHeader: string;
 }
 
 /** Fixed wording for end-of-session reports; one task per scenario report kind. */
@@ -32,6 +33,7 @@ export const REPORT_COPY: Record<Language, ReportCopy> = {
         "Actúa como juez: compara la calidad técnica, claridad y colaboración de cada modelo usando la conversación y la tabla de métricas, y declara un ganador justificado.",
     },
     metricsHeader: "Métricas por modelo",
+    transcriptHeader: "Transcripción:",
   },
   en: {
     system:
@@ -47,6 +49,7 @@ export const REPORT_COPY: Record<Language, ReportCopy> = {
         "Act as a judge: compare each model's technical quality, clarity and collaboration using the conversation and the metrics table, and declare a justified winner.",
     },
     metricsHeader: "Per-model metrics",
+    transcriptHeader: "Transcript:",
   },
 };
 
@@ -60,7 +63,7 @@ export function composeReportPrompt(input: {
   const parts = [
     copy.tasks[scenario.report],
     `${scenario.title[language]}\n${scenario.premise[language]}`,
-    transcriptLines(scenario, language, transcript, 60),
+    `${copy.transcriptHeader}\n${transcriptLines(scenario, language, transcript, 60)}`,
   ];
   if (scenario.report === "benchmark") parts.push(metricsTable(scenario, language, transcript));
   return [

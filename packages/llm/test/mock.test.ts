@@ -69,12 +69,16 @@ describe("createMockLlm", () => {
       model,
       messages: [
         { role: "system", content: `${REPORT_COPY.en.system}\n\nRespond exclusively in English.` },
-        { role: "user", content: "Task\n\nLEAD: Hi\nUser: Hello\nLEAD: Next" },
+        {
+          role: "user",
+          content: "Judge: task\n\nTranscript:\nLEAD: Hi\nUser: Hello\nLEAD: Next\n\nModel: x",
+        },
       ],
     });
     const text = (await drain(stream)).join("");
     expect(text).toMatch(/^## Report/);
     expect(text).toContain("**LEAD**: 2 turns");
     expect(text).toContain("**User**: 1 turns");
+    expect(text).not.toMatch(/Judge|Model/);
   });
 });

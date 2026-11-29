@@ -108,7 +108,11 @@ const REPORT_TEXT: Record<Lang, { title: string; turns: string; note: string }> 
 function mockReport(lang: Lang, messages: ChatMessage[]): string {
   const copy = REPORT_TEXT[lang];
   const counts = new Map<string, number>();
-  for (const line of messages.at(-1)?.content.split("\n") ?? []) {
+  const prompt = messages.at(-1)?.content ?? "";
+  const header = REPORT_COPY[lang].transcriptHeader;
+  // The transcript block runs from its header to the next blank line.
+  const block = prompt.slice(prompt.indexOf(header) + header.length).split("\n\n")[0] ?? "";
+  for (const line of block.split("\n")) {
     const name = line.match(/^([^:|]{1,40}): /)?.[1];
     if (name) counts.set(name, (counts.get(name) ?? 0) + 1);
   }
