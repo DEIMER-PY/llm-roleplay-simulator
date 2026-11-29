@@ -1,42 +1,54 @@
-import { type Language, LanguageSchema, USER } from "@sim/contracts";
-import { Stack, useLocalSearchParams } from "expo-router";
-import { useRef, useState } from "react";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import { type Language, LanguageSchema, type Speaker, USER } from "@sim/contracts";
+import { router, useLocalSearchParams } from "expo-router";
+import { useEffect, useRef, useState } from "react";
 import {
-  FlatList,
+  type FlatList,
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useScenarios } from "../../api/useScenarios.ts";
+import { Captions } from "../../call/Captions.tsx";
+import { type Control, ControlBar } from "../../call/ControlBar.tsx";
+import { Stage } from "../../call/Stage.tsx";
+import { buildSeats } from "../../call/seats.ts";
+import { Thread, type Who } from "../../call/Thread.tsx";
+import { UI } from "../../i18n/ui.ts";
 import { MetricsTable } from "../../room/MetricsTable.tsx";
 import type { RoomTurn } from "../../room/reducer.ts";
 import { useSession } from "../../room/useSession.ts";
-import { Avatar } from "../../ui/Avatar.tsx";
+import { Sidebar } from "../../shell/Sidebar.tsx";
 import { useLanguage } from "../../ui/LanguageContext.tsx";
-import { Markdown } from "../../ui/Markdown.tsx";
-import { radius, space, type Theme, useTheme } from "../../ui/theme.ts";
+import { font, radius, space, studio, type Theme, type, useTheme } from "../../ui/theme.ts";
+import { useBreakpoint } from "../../ui/useBreakpoint.ts";
 import { useDictation } from "../../voice/useDictation.ts";
 import { stopSpeaking, useVoiceOut } from "../../voice/useVoiceOut.ts";
 
-export default function SessionRoom() {
+/** A running call: the table (stage) with its controls, and the conversation thread. */
+export default function CallRoom() {
   const params = useLocalSearchParams<{ id: string; scenario: string; lang: string }>();
   const language: Language = LanguageSchema.catch("es").parse(params.lang);
+  // The call speaks the language it was created in; the sidebar follows the UI setting.
+  const t = UI[language];
+  const ui = useLanguage();
   const theme = useTheme();
   const s = styles(theme);
   const insets = useSafeAreaInsets();
-  const { t } = useLanguage();
+  const bp = useBreakpoint();
+  const compact = bp === "compact";
   const { scenarios } = useScenarios();
   const scenario = scenarios?.find((x) => x.id === params.scenario);
   const { room, connection, actionError, say, raiseHand, end } = useSession(params.id);
   const [draft, setDraft] = useState("");
   const [voiceOn, setVoiceOn] = useState(true);
+  const [boardOn, setBoardOn] = useState(true);
   const list = useRef<FlatList<RoomTurn>>(null);
+  const elapsed = useElapsed(room.status !== "ended");
 
   useVoiceOut(voiceOn, room.turns, scenario, language);
   const dictation = useDictation(language, (text) => {
@@ -47,16 +59,19 @@ export default function SessionRoom() {
   const userRole = scenario?.userRole ?? "observer";
   const myTurn = room.status === "awaiting_user";
   const live = room.status === "running" || room.status === "awaiting_user";
-  const nameOf = (id: string) =>
-    id === USER ? t.you : (scenario?.cast.find((p) => p.id === id)?.name ?? id);
-  const colorOf = (id: string) =>
-    id === USER
-      ? theme.userBubble
-      : (scenario?.cast.find((p) => p.id === id)?.color ?? theme.muted);
+
+  const you: Who = { name: t.you, caption: t.seatRole[userRole], color: theme.accent };
+  const who = (id: Speaker): Who => {
+    if (id === USER) return you;
+    const p = scenario?.cast.find((x) => x.id === id);
+    return p
+      ? { name: p.name, caption: p.role[language], color: p.color }
+      : { name: id, caption: "", color: studio.seatMuted };
+  };
 
   function send() {
     const text = draft.trim();
-    if (!text) return;
+    if (!text || !myTurn) return;
     stopSpeaking();
     setDraft("");
     void say(text);
@@ -68,298 +83,294 @@ export default function SessionRoom() {
     void end();
   }
 
-  function hand() {
-    stopSpeaking();
-    void raiseHand();
+  // ---- what the table says ----
+  const aiTurns = room.turns.filter((x) => x.speaker !== USER).length;
+  const subtitle = scenario ? t.turnOf(aiTurns, scenario.rules.maxTurns) : undefined;
+  const current = room.speaking
+    ? room.turns.findLast((x) => x.speaker === room.speaking)
+    : undefined;
+  let tableTitle: string;
+  if (room.status === "ended") tableTitle = t.tableEnded;
+  else if (room.status === "reporting") tableTitle = t.tableReporting;
+  else if (myTurn) tableTitle = t.tableYourTurn;
+  else if (current?.intent) {
+    const target = current.addressing;
+    const tail =
+      !target || current.intent === "yield_to_user"
+        ? ""
+        : target === USER
+          ? ` ${t.toYou}`
+          : ` ${`${t.to} ${who(target).name}`.trim()}`;
+    tableTitle = `${who(current.speaker).name} ${t.intents[current.intent]}${tail}`;
+  } else tableTitle = t.tableWaiting;
+
+  // ---- controls ----
+  const controls: Control[] = [];
+  if (userRole !== "observer" && dictation.available) {
+    controls.push({
+      key: "mic",
+      icon: dictation.listening ? "mic" : "mic-outline",
+      label: dictation.listening ? t.controls.micOn : t.controls.mic,
+      on: dictation.listening,
+      disabled: !myTurn,
+      onPress: () => {
+        stopSpeaking();
+        if (dictation.listening) dictation.stop();
+        else void dictation.start();
+      },
+    });
+  }
+  if (userRole === "audience") {
+    controls.push({
+      key: "hand",
+      icon: "hand-left-outline",
+      label: room.handRaised ? t.controls.handOn : t.controls.hand,
+      on: room.handRaised,
+      disabled: room.handRaised || myTurn || !live,
+      onPress: () => {
+        stopSpeaking();
+        void raiseHand();
+      },
+    });
+  }
+  controls.push({
+    key: "voice",
+    icon: voiceOn ? "volume-high-outline" : "volume-mute-outline",
+    label: voiceOn ? t.controls.voice : t.controls.voiceOff,
+    onPress: () => setVoiceOn((v) => !v),
+  });
+  if (scenario?.kind === "benchmark") {
+    controls.push({
+      key: "board",
+      icon: "stats-chart-outline",
+      label: t.controls.board,
+      on: boardOn,
+      onPress: () => setBoardOn((v) => !v),
+    });
   }
 
-  const statusText =
-    room.status === "ended"
-      ? t.ended
-      : room.status === "reporting"
-        ? t.reporting
-        : myTurn
-          ? t.yourTurn
-          : userRole === "observer"
-            ? t.observing
-            : room.handRaised
-              ? t.handRaised
-              : userRole === "audience"
-                ? t.waitTurn
-                : t.othersSpeaking;
+  const placeholder =
+    userRole === "observer"
+      ? t.placeholderObserver
+      : myTurn
+        ? t.placeholderTurn
+        : userRole === "audience" && !room.handRaised
+          ? t.placeholderHand
+          : t.placeholderWait;
 
-  return (
-    <KeyboardAvoidingView
-      style={s.page}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-      keyboardVerticalOffset={insets.top + 44}
-    >
-      <Stack.Screen
-        options={{
-          title: scenario?.title[language] ?? "…",
-          headerRight: () => (
-            <View style={s.headerActions}>
-              {live ? (
-                <Pressable
-                  onPress={finish}
-                  accessibilityRole="button"
-                  accessibilityLabel={t.endSession}
-                  style={s.endButton}
-                >
-                  <Text style={s.endButtonText}>{t.endSession}</Text>
-                </Pressable>
-              ) : null}
-              <Pressable
-                onPress={() => setVoiceOn((v) => !v)}
-                accessibilityRole="switch"
-                accessibilityState={{ checked: voiceOn }}
-                accessibilityLabel={voiceOn ? t.voiceOn : t.voiceOff}
-                style={s.headerButton}
-              >
-                <Text style={s.headerButtonText}>{voiceOn ? "🔊" : "🔇"}</Text>
-              </Pressable>
-            </View>
-          ),
-        }}
-      />
-
-      <ScrollView
-        horizontal
-        style={s.stageScroll}
-        contentContainerStyle={s.stage}
-        showsHorizontalScrollIndicator={false}
+  const header = (
+    <View style={[s.callBar, compact && { paddingTop: insets.top + space.sm }]}>
+      <Pressable
+        onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))}
+        accessibilityRole="button"
+        accessibilityLabel={t.back}
+        style={s.iconButton}
       >
-        {scenario?.cast.map((p) => (
-          <Avatar
-            key={p.id}
-            name={p.name}
-            color={p.color}
-            caption={p.role[language]}
-            active={room.speaking === p.id}
-          />
-        ))}
-        {userRole !== "observer" ? (
-          <Avatar
-            name={t.you}
-            color={theme.userBubble}
-            active={myTurn}
-            caption={t.roles[userRole]}
-          />
-        ) : null}
-      </ScrollView>
-
-      {scenario?.kind === "benchmark" ? (
-        <MetricsTable scenario={scenario} turns={room.turns} t={t} />
-      ) : null}
-
-      {connection !== "live" && room.status !== "ended" ? (
-        <Text style={s.banner}>{connection === "error" ? t.disconnected : t.connecting}</Text>
-      ) : null}
-
-      <FlatList
-        ref={list}
-        style={s.transcript}
-        contentContainerStyle={s.transcriptContent}
-        data={room.turns}
-        keyExtractor={(turn) => turn.id}
-        onContentSizeChange={() => list.current?.scrollToEnd({ animated: true })}
-        ListFooterComponent={
-          room.report.state === "none" ? undefined : (
-            <View style={s.report} accessibilityLabel={t.report}>
-              <Text style={s.reportTitle}>📋 {t.report}</Text>
-              <Markdown text={room.report.text + (room.report.state === "streaming" ? " ▍" : "")} />
-              {room.report.state === "error" ? (
-                <Text style={s.errorSmall}>{t.reportFailed}</Text>
-              ) : null}
-            </View>
-          )
-        }
-        renderItem={({ item }) => {
-          const mine = item.speaker === USER;
-          return (
-            <View style={[s.bubbleRow, mine && s.bubbleRowMine]}>
-              <View
-                style={[
-                  s.bubble,
-                  mine
-                    ? { backgroundColor: theme.userBubble }
-                    : { borderLeftColor: colorOf(item.speaker), borderLeftWidth: 4 },
-                ]}
-              >
-                <Text
-                  style={[s.speaker, { color: mine ? theme.accentText : colorOf(item.speaker) }]}
-                >
-                  {nameOf(item.speaker)}
-                  {item.addressing ? ` → ${nameOf(item.addressing)}` : ""}
-                </Text>
-                <Text style={[s.text, mine && { color: "#fff" }]}>
-                  {item.text}
-                  {item.state === "streaming" ? " ▍" : ""}
-                </Text>
-                {item.state === "error" ? <Text style={s.errorSmall}>{t.failedTurn}</Text> : null}
-              </View>
-            </View>
-          );
-        }}
-      />
-
-      <View style={[s.composer, { paddingBottom: Math.max(insets.bottom, space.md) }]}>
-        <Text style={s.status} accessibilityLiveRegion="polite">
-          {dictation.listening ? `${t.listening} ${dictation.partial}` : statusText}
+        <Ionicons name="chevron-back" size={20} color={studio.seatText} />
+      </Pressable>
+      <View style={s.callTitleBox}>
+        <Text style={s.callChannel}># {params.scenario}</Text>
+        <Text style={s.callTitle} numberOfLines={1}>
+          {scenario?.title[language] ?? "…"}
         </Text>
-        {actionError ? <Text style={s.errorSmall}>{actionError}</Text> : null}
+      </View>
+      {compact ? (
+        <View style={s.livePill}>
+          <View style={[s.liveDot, !live && { backgroundColor: studio.seatMuted }]} />
+          <Text style={s.liveText}>
+            {live ? t.live : t.ended} {elapsed}
+          </Text>
+        </View>
+      ) : null}
+    </View>
+  );
 
-        {userRole === "audience" && !myTurn && live ? (
-          <Pressable
-            style={[s.secondary, room.handRaised && s.secondaryOn]}
-            onPress={hand}
-            disabled={room.handRaised}
-            accessibilityRole="button"
-          >
-            <Text style={s.secondaryText}>✋ {room.handRaised ? t.handRaised : t.raiseHand}</Text>
-          </Pressable>
+  const stage = (
+    <View style={[s.stageWrap, compact && s.stageWrapCompact]}>
+      <Stage
+        compact={compact}
+        title={tableTitle}
+        subtitle={subtitle}
+        seats={scenario ? buildSeats(scenario, language, room, you) : []}
+      >
+        {!compact && current && current.state === "streaming" && current.text ? (
+          <Captions name={who(current.speaker).name} color={studio.onAir} text={current.text} />
         ) : null}
-
-        {userRole !== "observer" && live ? (
-          <View style={s.inputRow}>
-            <TextInput
-              style={s.input}
-              value={draft}
-              onChangeText={setDraft}
-              placeholder={t.placeholder}
-              placeholderTextColor={theme.muted}
-              editable={myTurn}
-              multiline
-              onSubmitEditing={send}
-              accessibilityLabel={t.placeholder}
-            />
-            {dictation.available ? (
-              <Pressable
-                style={[s.iconButton, dictation.listening && { backgroundColor: theme.danger }]}
-                onPress={() => {
-                  stopSpeaking();
-                  if (dictation.listening) dictation.stop();
-                  else void dictation.start();
-                }}
-                disabled={!myTurn}
-                accessibilityRole="button"
-                accessibilityLabel={t.speak}
-              >
-                <Text style={s.iconText}>🎤</Text>
-              </Pressable>
-            ) : null}
-            <Pressable
-              style={[s.iconButton, !(myTurn && draft.trim()) && { opacity: 0.4 }]}
-              onPress={send}
-              disabled={!(myTurn && draft.trim())}
-              accessibilityRole="button"
-              accessibilityLabel={t.send}
-            >
-              <Text style={s.iconText}>➤</Text>
-            </Pressable>
+        {scenario?.kind === "benchmark" && boardOn && !compact ? (
+          <MetricsTable scenario={scenario} turns={room.turns} t={t} />
+        ) : null}
+        {connection !== "live" && room.status !== "ended" ? (
+          <View style={s.banner}>
+            <Text style={s.bannerText}>
+              {connection === "error" ? t.disconnected : t.connecting}
+            </Text>
           </View>
         ) : null}
-      </View>
-    </KeyboardAvoidingView>
+      </Stage>
+    </View>
   );
+
+  const thread = (
+    <Thread
+      ref={list}
+      title={t.thread}
+      turns={room.turns}
+      report={room.report}
+      who={who}
+      t={t}
+      composer={
+        userRole !== "observer" && live
+          ? { value: draft, onChange: setDraft, onSend: send, enabled: myTurn, placeholder }
+          : undefined
+      }
+    />
+  );
+
+  const controlBar = (
+    <ControlBar
+      compact={compact}
+      controls={controls}
+      status={{ live, label: live ? t.live : t.ended, elapsed }}
+      end={live ? { label: t.controls.end, onPress: finish } : undefined}
+    />
+  );
+
+  const notice =
+    dictation.listening || actionError ? (
+      <Text style={[s.notice, actionError ? { color: theme.danger } : null]}>
+        {actionError ?? `${t.listening} ${dictation.partial}`}
+      </Text>
+    ) : null;
+
+  if (compact) {
+    return (
+      <KeyboardAvoidingView
+        style={s.callPage}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      >
+        {header}
+        <View style={s.compactStage}>{stage}</View>
+        {notice}
+        {controlBar}
+        {scenario?.kind === "benchmark" && boardOn ? (
+          <View style={s.boardCompact}>
+            <MetricsTable scenario={scenario} turns={room.turns} t={t} floating={false} />
+          </View>
+        ) : null}
+        <View style={[s.threadCompact, { paddingBottom: insets.bottom }]}>{thread}</View>
+      </KeyboardAvoidingView>
+    );
+  }
+
+  return (
+    <View style={[s.callPage, s.row]}>
+      {bp === "wide" && scenarios ? (
+        <Sidebar
+          scenarios={scenarios}
+          activeId={params.scenario}
+          liveId={live ? params.scenario : undefined}
+          onSelect={(x) => router.navigate({ pathname: "/", params: { channel: x.id } })}
+          language={ui.language}
+          onLanguage={ui.setLanguage}
+          t={ui.t}
+        />
+      ) : null}
+      <View style={s.callColumn}>
+        {header}
+        {stage}
+        {notice}
+        {controlBar}
+      </View>
+      <View style={[s.threadSide, bp === "medium" && { width: 340 }]}>{thread}</View>
+    </View>
+  );
+}
+
+/** mm:ss since the call opened; freezes when it ends. */
+function useElapsed(running: boolean): string {
+  const [start] = useState(() => Date.now());
+  const [now, setNow] = useState(start);
+  useEffect(() => {
+    if (!running) return;
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [running]);
+  const sec = Math.max(0, Math.floor((now - start) / 1000));
+  return `${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`;
 }
 
 const styles = (theme: Theme) =>
   StyleSheet.create({
-    page: { flex: 1, backgroundColor: theme.bg },
-    headerActions: { flexDirection: "row", alignItems: "center" },
-    headerButton: { paddingHorizontal: space.md },
-    endButton: {
-      borderWidth: 1,
-      borderColor: theme.danger,
-      borderRadius: radius.pill,
-      paddingHorizontal: space.md,
-      paddingVertical: space.xs,
-    },
-    endButtonText: { color: theme.danger, fontWeight: "600", fontSize: 13 },
-    report: {
-      marginTop: space.md,
-      padding: space.lg,
-      borderRadius: radius.md,
-      backgroundColor: theme.surface,
-      borderWidth: 1,
-      borderColor: theme.accent,
-      gap: space.sm,
-    },
-    reportTitle: { color: theme.accent, fontWeight: "700", fontSize: 13 },
-    headerButtonText: { fontSize: 20 },
-    stageScroll: { flexGrow: 0, flexShrink: 0 },
-    stage: {
-      gap: space.sm,
+    callPage: { flex: 1, backgroundColor: studio.ink },
+    row: { flexDirection: "row" },
+    callColumn: { flex: 1, backgroundColor: studio.ink },
+    callBar: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: space.md,
       paddingHorizontal: space.lg,
       paddingVertical: space.md,
-      borderBottomWidth: 1,
-      borderBottomColor: theme.border,
-      backgroundColor: theme.surface,
-      minWidth: "100%",
-      justifyContent: "center",
-    },
-    banner: { textAlign: "center", color: theme.muted, padding: space.xs, fontSize: 12 },
-    transcript: { flex: 1 },
-    transcriptContent: {
-      padding: space.lg,
-      gap: space.md,
-      maxWidth: 860,
-      width: "100%",
-      alignSelf: "center",
-    },
-    bubbleRow: { flexDirection: "row" },
-    bubbleRowMine: { justifyContent: "flex-end" },
-    bubble: {
-      maxWidth: "86%",
-      backgroundColor: theme.surface,
-      borderRadius: radius.md,
-      padding: space.md,
-      gap: 2,
-    },
-    speaker: { fontWeight: "700", fontSize: 12 },
-    text: { color: theme.text, fontSize: 15, lineHeight: 21 },
-    errorSmall: { color: theme.danger, fontSize: 12 },
-    composer: {
-      borderTopWidth: 1,
-      borderTopColor: theme.border,
-      backgroundColor: theme.surface,
-      paddingHorizontal: space.lg,
-      paddingTop: space.sm,
-      gap: space.sm,
-    },
-    status: { color: theme.muted, fontSize: 13, textAlign: "center" },
-    inputRow: { flexDirection: "row", alignItems: "flex-end", gap: space.sm },
-    input: {
-      flex: 1,
-      minHeight: 44,
-      maxHeight: 120,
-      borderWidth: 1,
-      borderColor: theme.border,
-      borderRadius: radius.md,
-      paddingHorizontal: space.md,
-      paddingVertical: space.sm,
-      color: theme.text,
-      backgroundColor: theme.bg,
-      fontSize: 15,
     },
     iconButton: {
-      width: 44,
-      height: 44,
-      borderRadius: radius.pill,
-      backgroundColor: theme.accent,
+      width: 36,
+      height: 36,
+      borderRadius: radius.md,
+      backgroundColor: studio.control,
       alignItems: "center",
       justifyContent: "center",
     },
-    iconText: { fontSize: 18, color: theme.accentText },
-    secondary: {
-      alignSelf: "center",
-      borderWidth: 1,
-      borderColor: theme.accent,
+    callTitleBox: { flex: 1 },
+    callChannel: { color: studio.seatMuted, fontFamily: font.body, fontSize: type.xs },
+    callTitle: { color: studio.seatText, fontFamily: font.display, fontSize: type.lg },
+    livePill: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      backgroundColor: studio.control,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
       borderRadius: radius.pill,
-      paddingHorizontal: space.xl,
-      paddingVertical: space.sm,
     },
-    secondaryOn: { backgroundColor: theme.surfaceAlt, borderColor: theme.border },
-    secondaryText: { color: theme.text, fontWeight: "600" },
+    liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: studio.hangUp },
+    liveText: {
+      color: studio.seatText,
+      fontFamily: font.bodyBold,
+      fontSize: type.xs,
+      fontVariant: ["tabular-nums"],
+    },
+    stageWrap: { flex: 1, paddingHorizontal: space.lg },
+    stageWrapCompact: { paddingHorizontal: space.sm },
+    boardCompact: { paddingHorizontal: space.sm, paddingBottom: space.sm },
+    compactStage: { height: "44%", minHeight: 250 },
+    banner: {
+      position: "absolute",
+      top: space.md,
+      left: space.md,
+      backgroundColor: "rgba(8, 14, 24, 0.85)",
+      paddingHorizontal: space.md,
+      paddingVertical: 4,
+      borderRadius: radius.pill,
+    },
+    bannerText: { color: studio.seatText, fontFamily: font.body, fontSize: type.xs },
+    notice: {
+      color: studio.onAir,
+      fontFamily: font.body,
+      fontSize: type.sm,
+      textAlign: "center",
+      paddingTop: space.sm,
+      backgroundColor: studio.ink,
+    },
+    threadSide: {
+      width: 400,
+      borderLeftWidth: 1,
+      borderLeftColor: theme.border,
+      backgroundColor: theme.surface,
+    },
+    threadCompact: {
+      flex: 1,
+      backgroundColor: theme.surface,
+      borderTopLeftRadius: radius.lg,
+      borderTopRightRadius: radius.lg,
+      overflow: "hidden",
+    },
   });

@@ -32,7 +32,8 @@
           "speechRecognitionPermission": "Allow $(PRODUCT_NAME) to transcribe what you say.",
           "androidSpeechServicePackages": ["com.google.android.googlequicksearchbox"]
         }
-      ]
+      ],
+      "expo-font"
     ],
     "experiments": {
       "typedRoutes": true

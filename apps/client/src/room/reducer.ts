@@ -1,5 +1,6 @@
 import {
   type CallMetrics,
+  type DirectorDecision,
   type SessionEvent,
   type Speaker,
   type TurnIntent,
@@ -30,6 +31,8 @@ export interface RoomState {
   status: "running" | "awaiting_user" | "reporting" | "ended";
   handRaised: boolean;
   report: RoomReport;
+  /** Latest floor decision, shown on the table so the moderation is visible. */
+  decision: DirectorDecision | null;
 }
 
 export const initialRoom: RoomState = {
@@ -39,6 +42,7 @@ export const initialRoom: RoomState = {
   status: "running",
   handRaised: false,
   report: { text: "", state: "none" },
+  decision: null,
 };
 
 /** Pure projection of the server's event log into what the room screen renders. */
@@ -46,8 +50,10 @@ export function reduceRoom(state: RoomState, event: SessionEvent): RoomState {
   if (event.seq <= state.lastSeq) return state; // replayed after a reconnect
   const s = { ...state, lastSeq: event.seq };
   switch (event.type) {
-    case "director.decided":
-      return event.decision.nextSpeaker === USER ? { ...s, status: "awaiting_user" } : s;
+    case "director.decided": {
+      const next = { ...s, decision: event.decision };
+      return event.decision.nextSpeaker === USER ? { ...next, status: "awaiting_user" } : next;
+    }
     case "turn.started":
       return {
         ...s,

@@ -42,6 +42,7 @@ describe("reduceRoom", () => {
       },
     ]);
     expect(s.status).toBe("awaiting_user");
+    expect(s.decision).toMatchObject({ nextSpeaker: "user", intent: "yield_to_user" });
   });
 
   it("records the user's words and lowers the hand", () => {

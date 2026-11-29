@@ -1,22 +1,39 @@
-import type { Language, ScenarioDefinition } from "@sim/contracts";
-import { router, Stack } from "expo-router";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import type { ScenarioDefinition } from "@sim/contracts";
+import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "../api/client.ts";
 import { useScenarios } from "../api/useScenarios.ts";
+import { Stage } from "../call/Stage.tsx";
+import { buildSeats } from "../call/seats.ts";
+import { initialRoom } from "../room/reducer.ts";
+import { Sidebar } from "../shell/Sidebar.tsx";
 import { useLanguage } from "../ui/LanguageContext.tsx";
-import { radius, space, type Theme, useTheme } from "../ui/theme.ts";
+import { font, radius, space, studio, type Theme, type, useTheme } from "../ui/theme.ts";
+import { useBreakpoint } from "../ui/useBreakpoint.ts";
 
-export default function ScenarioList() {
+/** Workspace home: channels on the left, the selected channel's table and "join" on the right. */
+export default function Lobby() {
   const theme = useTheme();
+  const s = styles(theme);
+  const insets = useSafeAreaInsets();
+  const bp = useBreakpoint();
+  const params = useLocalSearchParams<{ channel?: string }>();
   const { language, setLanguage, t } = useLanguage();
   const { scenarios, error } = useScenarios();
-  const [creating, setCreating] = useState<string | null>(null);
-  const [createError, setCreateError] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(params.channel ?? null);
+  const [joining, setJoining] = useState(false);
+  const [joinError, setJoinError] = useState<string | null>(null);
 
-  async function enter(scenario: ScenarioDefinition) {
-    setCreating(scenario.id);
-    setCreateError(null);
+  const compact = bp === "compact";
+  const selected =
+    scenarios?.find((x) => x.id === selectedId) ?? (compact ? undefined : scenarios?.[0]);
+
+  async function join(scenario: ScenarioDefinition) {
+    setJoining(true);
+    setJoinError(null);
     try {
       const { sessionId } = await api.session.create.mutate({ scenarioId: scenario.id, language });
       router.push({
@@ -24,129 +41,218 @@ export default function ScenarioList() {
         params: { id: sessionId, scenario: scenario.id, lang: language },
       });
     } catch (err) {
-      setCreateError(err instanceof Error ? err.message : String(err));
+      setJoinError(err instanceof Error ? err.message : String(err));
     } finally {
-      setCreating(null);
+      setJoining(false);
     }
   }
 
-  const s = styles(theme);
-  return (
-    <ScrollView contentContainerStyle={s.page}>
-      <Stack.Screen options={{ title: t.appTitle }} />
-      <Text style={s.subtitle}>{t.subtitle}</Text>
-
-      <View style={s.langRow} accessibilityRole="radiogroup" accessibilityLabel={t.language}>
-        {(["es", "en"] as Language[]).map((l) => (
-          <Pressable
-            key={l}
-            onPress={() => setLanguage(l)}
-            accessibilityRole="radio"
-            accessibilityState={{ selected: language === l }}
-            style={[s.langChip, language === l && s.langChipOn]}
-          >
-            <Text style={[s.langText, language === l && s.langTextOn]}>
-              {l === "es" ? "Español" : "English"}
-            </Text>
-          </Pressable>
-        ))}
+  if (!scenarios) {
+    return (
+      <View style={[s.center, { paddingTop: insets.top }]}>
+        {error ? (
+          <>
+            <Ionicons name="cloud-offline-outline" size={32} color={theme.muted} />
+            <Text style={s.message}>{t.serverDown}</Text>
+          </>
+        ) : (
+          <>
+            <ActivityIndicator color={theme.accent} />
+            <Text style={s.message}>{t.loading}</Text>
+          </>
+        )}
       </View>
+    );
+  }
 
-      {error ? <Text style={s.error}>{t.serverDown}</Text> : null}
-      {createError ? <Text style={s.error}>{createError}</Text> : null}
-      {!scenarios && !error ? (
-        <View style={s.center}>
-          <ActivityIndicator color={theme.accent} />
-          <Text style={s.muted}>{t.loading}</Text>
-        </View>
-      ) : null}
+  const sidebar = (
+    <Sidebar
+      scenarios={scenarios}
+      activeId={selected?.id}
+      onSelect={(x) => setSelectedId(x.id)}
+      language={language}
+      onLanguage={setLanguage}
+      t={t}
+      full={compact}
+    />
+  );
 
-      {scenarios?.map((scenario) => (
-        <View key={scenario.id} style={s.card}>
-          <Text style={s.kind}>{t.kinds[scenario.kind]}</Text>
-          <Text style={s.title}>{scenario.title[language]}</Text>
-          <Text style={s.premise}>{scenario.premise[language]}</Text>
-          <View style={s.castRow}>
-            {scenario.cast.map((p) => (
-              <View key={p.id} style={[s.castChip, { borderColor: p.color }]}>
-                <View style={[s.dot, { backgroundColor: p.color }]} />
-                <Text style={s.castText}>
-                  {p.name} · {p.role[language]}
-                </Text>
+  if (compact && !selected) {
+    return <View style={[s.page, { paddingTop: insets.top }]}>{sidebar}</View>;
+  }
+
+  return (
+    <View style={[s.page, s.row, { paddingTop: compact ? insets.top : 0 }]}>
+      {!compact ? sidebar : null}
+      {selected ? (
+        <ScrollView style={s.main} contentContainerStyle={s.mainContent}>
+          <View style={s.channelBar}>
+            {compact ? (
+              <Pressable
+                onPress={() => setSelectedId(null)}
+                accessibilityRole="button"
+                accessibilityLabel={t.back}
+                style={s.backButton}
+              >
+                <Ionicons name="chevron-back" size={22} color={theme.text} />
+              </Pressable>
+            ) : null}
+            <Text style={s.channelName}># {selected.id}</Text>
+            <Text style={s.kind}>{t.kinds[selected.kind]}</Text>
+          </View>
+
+          <Text style={s.title}>{selected.title[language]}</Text>
+          <Text style={s.premise}>{selected.premise[language]}</Text>
+
+          <View style={[s.preview, { height: compact ? 300 : 380 }]}>
+            <Stage
+              compact={compact}
+              seats={buildSeats(selected, language, initialRoom, {
+                name: t.you,
+                caption: t.seatRole[selected.userRole],
+                color: theme.accent,
+              })}
+              title={t.seatRole[selected.userRole]}
+            />
+          </View>
+
+          <View style={s.joinRow}>
+            <Pressable
+              onPress={() => join(selected)}
+              disabled={joining}
+              accessibilityRole="button"
+              style={({ pressed }) => [s.join, (pressed || joining) && { opacity: 0.85 }]}
+            >
+              <Ionicons name="videocam" size={20} color={theme.accentText} />
+              <Text style={s.joinText}>{joining ? t.joining : t.join}</Text>
+            </Pressable>
+            {joinError ? <Text style={s.error}>{joinError}</Text> : null}
+          </View>
+
+          <Text style={s.section}>{t.whoIsHere}</Text>
+          <View style={s.cast}>
+            {selected.cast.map((p) => (
+              <View key={p.id} style={s.person}>
+                <View style={[s.avatar, { backgroundColor: p.color }]}>
+                  <Text style={s.avatarText}>{p.name.slice(0, 1)}</Text>
+                </View>
+                <View style={s.personText}>
+                  <Text style={s.personName}>{p.name}</Text>
+                  <Text style={s.personRole} numberOfLines={2}>
+                    {p.role[language]}
+                  </Text>
+                  <Text style={s.model} numberOfLines={1}>
+                    {p.model.id}
+                  </Text>
+                </View>
               </View>
             ))}
           </View>
-          <View style={s.cardFooter}>
-            <Text style={s.muted}>{t.roles[scenario.userRole]}</Text>
-            <Pressable
-              onPress={() => enter(scenario)}
-              disabled={creating !== null}
-              accessibilityRole="button"
-              style={({ pressed }) => [s.button, pressed && { opacity: 0.8 }]}
-            >
-              <Text style={s.buttonText}>{creating === scenario.id ? t.starting : t.start}</Text>
-            </Pressable>
-          </View>
-        </View>
-      ))}
-    </ScrollView>
+        </ScrollView>
+      ) : null}
+    </View>
   );
 }
 
 const styles = (theme: Theme) =>
   StyleSheet.create({
-    page: { padding: space.lg, gap: space.lg, maxWidth: 860, width: "100%", alignSelf: "center" },
-    subtitle: { color: theme.muted, fontSize: 15 },
-    langRow: { flexDirection: "row", gap: space.sm },
-    langChip: {
-      paddingHorizontal: space.lg,
-      paddingVertical: space.sm,
-      borderRadius: radius.pill,
-      borderWidth: 1,
-      borderColor: theme.border,
-      backgroundColor: theme.surface,
-    },
-    langChipOn: { backgroundColor: theme.accent, borderColor: theme.accent },
-    langText: { color: theme.text, fontWeight: "600" },
-    langTextOn: { color: theme.accentText },
-    center: { alignItems: "center", gap: space.sm, padding: space.xl },
-    error: { color: theme.danger },
-    card: {
-      backgroundColor: theme.surface,
-      borderRadius: radius.md,
-      borderWidth: 1,
-      borderColor: theme.border,
-      padding: space.lg,
-      gap: space.sm,
-    },
-    kind: { color: theme.accent, fontWeight: "700", fontSize: 12, textTransform: "uppercase" },
-    title: { color: theme.text, fontSize: 19, fontWeight: "700" },
-    premise: { color: theme.muted, fontSize: 14, lineHeight: 20 },
-    castRow: { flexDirection: "row", flexWrap: "wrap", gap: space.sm, marginTop: space.xs },
-    castChip: {
-      flexDirection: "row",
+    page: { flex: 1, backgroundColor: theme.bg },
+    row: { flexDirection: "row" },
+    center: {
+      flex: 1,
       alignItems: "center",
-      gap: 6,
-      borderWidth: 1,
-      borderRadius: radius.pill,
-      paddingHorizontal: 10,
-      paddingVertical: 4,
+      justifyContent: "center",
+      gap: space.md,
+      padding: space.xl,
+      backgroundColor: theme.bg,
     },
-    dot: { width: 8, height: 8, borderRadius: 4 },
-    castText: { color: theme.text, fontSize: 12 },
-    cardFooter: {
-      flexDirection: "row",
-      justifyContent: "space-between",
-      alignItems: "center",
+    message: {
+      color: theme.muted,
+      fontFamily: font.body,
+      fontSize: type.md,
+      textAlign: "center",
+      maxWidth: 420,
+    },
+    main: { flex: 1 },
+    mainContent: {
+      padding: space.xl,
+      gap: space.md,
+      maxWidth: 980,
+      width: "100%",
+      alignSelf: "center",
+    },
+    channelBar: { flexDirection: "row", alignItems: "center", gap: space.md },
+    backButton: { marginLeft: -space.sm, padding: 4 },
+    channelName: { color: theme.muted, fontFamily: font.bodyBold, fontSize: type.sm },
+    kind: {
+      color: theme.accent,
+      fontFamily: font.bodyBold,
+      fontSize: type.xs,
+      backgroundColor: theme.surfaceAlt,
+      paddingHorizontal: space.sm,
+      paddingVertical: 2,
+      borderRadius: radius.sm,
+      overflow: "hidden",
+    },
+    title: {
+      color: theme.text,
+      fontFamily: font.display,
+      fontSize: type.xxl,
+      lineHeight: 36,
+      letterSpacing: -0.5,
+    },
+    premise: {
+      color: theme.muted,
+      fontFamily: font.body,
+      fontSize: type.md,
+      lineHeight: 24,
+      maxWidth: 680,
+    },
+    preview: {
       marginTop: space.sm,
-      gap: space.sm,
+      borderRadius: radius.lg,
+      backgroundColor: studio.wall,
+      boxShadow: "0 16px 40px rgba(10, 18, 31, 0.25)",
     },
-    muted: { color: theme.muted, fontSize: 13, flexShrink: 1 },
-    button: {
+    joinRow: { flexDirection: "row", alignItems: "center", gap: space.md, flexWrap: "wrap" },
+    join: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: space.sm,
       backgroundColor: theme.accent,
       paddingHorizontal: space.xl,
-      paddingVertical: space.sm + 2,
+      height: 48,
       borderRadius: radius.pill,
     },
-    buttonText: { color: theme.accentText, fontWeight: "700" },
+    joinText: { color: theme.accentText, fontFamily: font.bodyBold, fontSize: type.md },
+    error: { color: theme.danger, fontFamily: font.body, fontSize: type.sm },
+    section: {
+      color: theme.text,
+      fontFamily: font.displaySemi,
+      fontSize: type.lg,
+      marginTop: space.lg,
+    },
+    cast: { flexDirection: "row", flexWrap: "wrap", gap: space.md },
+    person: {
+      flexDirection: "row",
+      gap: space.md,
+      width: 290,
+      padding: space.md,
+      borderRadius: radius.md,
+      backgroundColor: theme.surface,
+      borderWidth: 1,
+      borderColor: theme.border,
+    },
+    avatar: {
+      width: 40,
+      height: 40,
+      borderRadius: radius.md,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    avatarText: { color: "#fff", fontFamily: font.display, fontSize: type.lg },
+    personText: { flex: 1, gap: 1 },
+    personName: { color: theme.text, fontFamily: font.bodyBold, fontSize: type.md },
+    personRole: { color: theme.muted, fontFamily: font.body, fontSize: type.sm },
+    model: { color: theme.accent, fontFamily: font.body, fontSize: type.xs, marginTop: 2 },
   });

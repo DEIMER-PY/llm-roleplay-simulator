@@ -1,5 +1,5 @@
 import { StyleSheet, Text, View } from "react-native";
-import { space, type Theme, useTheme } from "./theme.ts";
+import { font, space, type Theme, type, useTheme } from "./theme.ts";
 
 /**
  * Renders the small Markdown subset the reports use (headings, bullets, quotes, **bold**)
@@ -40,7 +40,7 @@ function Inline({ text, style }: { text: string; style: object | object[] }) {
       {text.split("**").map((part, i) =>
         i % 2 ? (
           // biome-ignore lint/suspicious/noArrayIndexKey: segments are positional and static
-          <Text key={i} style={{ fontWeight: "700" }}>
+          <Text key={i} style={{ fontFamily: font.bodyBold }}>
             {part}
           </Text>
         ) : (
@@ -55,14 +55,19 @@ const styles = (theme: Theme) =>
   StyleSheet.create({
     root: { gap: 4 },
     gap: { height: space.xs },
-    heading: { color: theme.text, fontSize: 17, fontWeight: "700", marginTop: space.xs },
-    body: { color: theme.text, fontSize: 15, lineHeight: 21 },
+    heading: {
+      color: theme.text,
+      fontFamily: font.displaySemi,
+      fontSize: type.lg,
+      marginTop: space.xs,
+    },
+    body: { color: theme.text, fontFamily: font.body, fontSize: type.md, lineHeight: 23 },
     flex: { flex: 1 },
     bulletRow: { flexDirection: "row", gap: space.sm, paddingLeft: space.xs },
     quote: {
       color: theme.muted,
-      fontSize: 14,
-      fontStyle: "italic",
+      fontFamily: font.body,
+      fontSize: type.sm,
       borderLeftWidth: 3,
       borderLeftColor: theme.border,
       paddingLeft: space.sm,
