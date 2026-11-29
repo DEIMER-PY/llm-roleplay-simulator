@@ -120,7 +120,7 @@ describe("SessionEngine", () => {
     expect(observer.transcript).toHaveLength(0);
     const participant = setup(sampleScenario()).engine;
     expect(participant.status).toBe("running");
-    expect(() => participant.submitUserTurn("x")).toThrow(NotUsersTurnError);
+    expect(participant.submitUserTurn("x")).toBeNull(); // kept for the next turn boundary
   });
 
   it("accepts user input when awaiting the user", async () => {

@@ -1,18 +1,22 @@
-import type {
-  DirectorDecision,
-  Language,
-  PersonaDefinition,
-  ScenarioDefinition,
-  Speaker,
-  Turn,
-  TurnIntent,
+import {
+  type DirectorDecision,
+  type Language,
+  MOODS,
+  type PersonaDefinition,
+  type Reaction,
+  type ScenarioDefinition,
+  type Speaker,
+  type Turn,
+  type TurnIntent,
 } from "@sim/contracts";
 import type { ChatMessage } from "../ports.ts";
-import { speakerName } from "./transcript.ts";
+import { heardText, speakerName } from "./transcript.ts";
 
 interface Copy {
   rules: string;
+  liveRules: string;
   scenario: string;
+  topic: string;
   you: string;
   role: string;
   tone: string;
@@ -22,6 +26,8 @@ interface Copy {
   stance: string;
   quirks: string;
   language: string;
+  moodRule: string;
+  reacted: string;
   intents: Record<TurnIntent, string>;
   addressing: string;
 }
@@ -31,7 +37,10 @@ export const COPY: Record<Language, Copy> = {
   es: {
     rules:
       "Estás en una simulación con varios participantes. Habla solo como tu personaje, en una única intervención natural y breve. No antepongas tu nombre ni narres acciones de otros.",
+    liveRules:
+      "Es una reunión en vivo: nombra a quien respondes, reacciona a la idea concreta que dijo, no repitas lo que ya se dijo, usa tus muletillas con moderación y no pases de 3 frases salvo que tu extensión lo permita. Si el usuario propone un tema nuevo o redirige la charla, adóptalo con naturalidad. Si te interrumpieron, puedes reaccionar a ello.",
     scenario: "Escenario",
+    topic: "Tema de hoy",
     you: "Tu personaje",
     role: "Rol",
     tone: "Tono",
@@ -45,6 +54,8 @@ export const COPY: Record<Language, Copy> = {
     stance: "Postura",
     quirks: "Muletillas o rasgos",
     language: "Responde exclusivamente en español.",
+    moodRule: `Empieza SIEMPRE con una etiqueta de ánimo [[mood:X]], donde X es uno de: ${MOODS.join(", ")}. Elige el que refleje cómo se siente tu personaje ahora. Después, tu intervención.`,
+    reacted: "El usuario acaba de reaccionar con",
     intents: {
       ask: "Haz una pregunta.",
       rebut: "Replica o matiza lo último que se dijo.",
@@ -58,7 +69,10 @@ export const COPY: Record<Language, Copy> = {
   en: {
     rules:
       "You are in a multi-party simulation. Speak only as your character, in a single natural, short contribution. Do not prefix your name or narrate other people's actions.",
+    liveRules:
+      "This is a live meeting: name who you are answering, react to the specific idea they said, don't repeat what was already said, use your verbal quirks sparingly and stay within 3 sentences unless your length allows more. If the user proposes a new topic or steers the talk, follow it naturally. If you were interrupted, you may react to it.",
     scenario: "Scenario",
+    topic: "Today's topic",
     you: "Your character",
     role: "Role",
     tone: "Tone",
@@ -72,6 +86,8 @@ export const COPY: Record<Language, Copy> = {
     stance: "Stance",
     quirks: "Verbal quirks",
     language: "Respond exclusively in English.",
+    moodRule: `ALWAYS start with a mood tag [[mood:X]], where X is one of: ${MOODS.join(", ")}. Pick the one that reflects how your character feels right now. Then your contribution.`,
+    reacted: "The user just reacted with",
     intents: {
       ask: "Ask a question.",
       rebut: "Rebut or qualify the last point.",
@@ -91,10 +107,23 @@ export interface ComposePromptInput {
   decision: DirectorDecision;
   transcript: readonly Turn[];
   maxTranscriptTurns?: number;
+  /** Today's agenda, when the user set one. */
+  topic?: string;
+  /** The user's latest reaction, shown to this speaker only. */
+  reaction?: Reaction;
 }
 
 export function composePrompt(input: ComposePromptInput): ChatMessage[] {
-  const { scenario, persona, language, decision, transcript, maxTranscriptTurns = 20 } = input;
+  const {
+    scenario,
+    persona,
+    language,
+    decision,
+    transcript,
+    maxTranscriptTurns = 20,
+    topic,
+    reaction,
+  } = input;
   const copy = COPY[language];
   const nameOf = (s: Speaker) => speakerName(scenario, language, s);
 
@@ -117,19 +146,24 @@ export function composePrompt(input: ComposePromptInput): ChatMessage[] {
     .join(" ");
 
   const system = [
-    copy.rules,
+    `${copy.rules} ${copy.liveRules}`,
     `${copy.scenario}: ${scenario.title[language]}\n${scenario.premise[language]}`,
+    topic && `${copy.topic}: ${topic}`,
     personaLines.join("\n"),
     copy.language,
+    copy.moodRule,
+    reaction && `${copy.reacted} ${reaction}`,
     turnLine,
-  ].join("\n\n");
+  ]
+    .filter(Boolean)
+    .join("\n\n");
 
   const history: ChatMessage[] = transcript
     .slice(-maxTranscriptTurns)
     .map((turn) =>
       turn.speaker === persona.id
-        ? { role: "assistant", content: turn.text }
-        : { role: "user", content: `${nameOf(turn.speaker)}: ${turn.text}` },
+        ? { role: "assistant", content: heardText(language, turn) }
+        : { role: "user", content: `${nameOf(turn.speaker)}: ${heardText(language, turn)}` },
     );
   return [{ role: "system", content: system }, ...history];
 }

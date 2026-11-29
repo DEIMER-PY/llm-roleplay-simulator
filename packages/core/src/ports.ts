@@ -41,3 +41,19 @@ export interface AbortSignalLike {
   readonly aborted: boolean;
   addEventListener(type: "abort", listener: () => void): void;
 }
+
+export interface AbortControllerLike {
+  readonly signal: AbortSignalLike;
+  abort(): void;
+}
+
+/**
+ * The platform AbortController (Node, browsers and React Native all have one), typed
+ * structurally so core needs no DOM or Node typings. Its signal is a real AbortSignal,
+ * which is what the gateway's fetch needs.
+ */
+export function newAbortController(): AbortControllerLike {
+  const Ctor = (globalThis as { AbortController?: new () => AbortControllerLike }).AbortController;
+  if (!Ctor) throw new Error("AbortController is not available on this platform");
+  return new Ctor();
+}

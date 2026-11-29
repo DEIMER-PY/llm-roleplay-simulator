@@ -8,6 +8,7 @@ import {
   type Turn,
 } from "@sim/contracts";
 import type {
+  AbortSignalLike,
   ChatMessage,
   Clock,
   EventPublisher,
@@ -64,14 +65,18 @@ export interface FakeLlmOptions {
 /** Scripted LlmPort: each call for a model id streams that id's next scripted line. */
 export class FakeLlm implements LlmPort {
   private readonly cursor = new Map<string, number>();
-  readonly calls: { model: ModelRef; messages: ChatMessage[] }[] = [];
+  readonly calls: { model: ModelRef; messages: ChatMessage[]; signal?: AbortSignalLike }[] = [];
 
   constructor(
     private readonly scripts: Record<string, string[][]>,
     private readonly opts: FakeLlmOptions = {},
   ) {}
 
-  streamText(req: { model: ModelRef; messages: ChatMessage[] }): LlmStream {
+  streamText(req: {
+    model: ModelRef;
+    messages: ChatMessage[];
+    signal?: AbortSignalLike;
+  }): LlmStream {
     this.calls.push(req);
     const id = req.model.id;
     const i = this.cursor.get(id) ?? 0;

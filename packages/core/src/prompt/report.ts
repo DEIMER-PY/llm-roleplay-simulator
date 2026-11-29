@@ -61,12 +61,14 @@ export function composeReportPrompt(input: {
   scenario: ScenarioDefinition;
   language: Language;
   transcript: readonly Turn[];
+  topic?: string;
 }): ChatMessage[] {
-  const { scenario, language, transcript } = input;
+  const { scenario, language, transcript, topic } = input;
   const copy = REPORT_COPY[language];
   const parts = [
     copy.tasks[scenario.report],
     `${scenario.title[language]}\n${scenario.premise[language]}`,
+    ...(topic ? [`${COPY[language].topic}: ${topic}`] : []),
     `${copy.transcriptHeader}\n${transcriptLines(scenario, language, transcript, 60)}`,
   ];
   if (scenario.report === "benchmark") parts.push(metricsTable(scenario, language, transcript));

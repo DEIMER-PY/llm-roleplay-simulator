@@ -5,6 +5,8 @@ export interface DirectorContext {
   language: Language;
   transcript: readonly Turn[];
   handRaised: boolean;
+  /** Today's agenda, when the user set one. */
+  topic?: string;
 }
 
 export function aiTurnsSinceUser(transcript: readonly Turn[]): number {

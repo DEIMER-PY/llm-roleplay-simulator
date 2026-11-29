@@ -56,8 +56,11 @@ describe("SessionHub", () => {
     const hub = testHub();
     expect(() => hub.create("nope", "es")).toThrow(expect.objectContaining({ code: "NOT_FOUND" }));
     expect(() => hub.state("nope")).toThrow(HubError);
-    const { sessionId } = hub.create("rust-vs-c-debate", "en");
-    expect(() => hub.say(sessionId, "hi")).toThrow(expect.objectContaining({ code: "CONFLICT" }));
+    const observer = hub.create("incident-benchmark", "en").sessionId;
+    expect(() => hub.say(observer, "hi")).toThrow(expect.objectContaining({ code: "CONFLICT" }));
+    // the audience may speak anytime: the words wait for the floor (hand raised)
+    const audience = hub.create("rust-vs-c-debate", "en").sessionId;
+    expect(() => hub.say(audience, "hi")).not.toThrow();
   });
 
   it("ends a session on request, streams the report and closes subscriptions", async () => {
