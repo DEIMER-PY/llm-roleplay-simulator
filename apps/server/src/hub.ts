@@ -1,6 +1,7 @@
 import type {
   Language,
   ModelRef,
+  Reaction,
   ScenarioDefinition,
   SessionEvent,
   SessionSummary,
@@ -41,7 +42,21 @@ export interface SessionHubDeps {
   store: SessionStorePort;
   clock: Clock;
   newId: IdFactory;
+  /** Waits between turns; injectable so tests do not sleep. */
+  pause?: (ms: number) => Promise<void>;
 }
+
+/** Pause between turns when the client is not speaking them aloud. */
+export const TEXT_PAUSE_MS = 600;
+const VOICE_MAX_MS = 30_000;
+
+/** How long the client may take to read a turn aloud before the call moves on anyway. */
+export function speakingTimeMs(text: string): number {
+  const words = text.split(/\s+/).filter(Boolean).length;
+  return Math.min(VOICE_MAX_MS, 400 + words * 450);
+}
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 export interface SessionState {
   sessionId: string;
@@ -51,6 +66,7 @@ export interface SessionState {
   transcript: readonly Turn[];
   report: string;
   lastSeq: number;
+  topic?: string;
 }
 
 interface LiveSession {
@@ -60,6 +76,10 @@ interface LiveSession {
   events: SessionEvent[];
   waiters: Set<() => void>;
   running: Promise<void>;
+  /** The client speaks turns aloud and acks each one when done. */
+  voice: boolean;
+  /** The turn the call is waiting on, and how to stop waiting early. */
+  pacing?: { turnId: string; release: () => void };
 }
 
 /**
@@ -72,11 +92,14 @@ export class SessionHub {
 
   constructor(private readonly deps: SessionHubDeps) {}
 
-  create(scenarioId: string, language: Language): { sessionId: string } {
+  create(scenarioId: string, language: Language, topic?: string): { sessionId: string } {
     const scenario = findScenario(scenarioId);
     if (!scenario) throw new HubError("NOT_FOUND", `unknown scenario: ${scenarioId}`);
     if (!scenario.languages.includes(language)) {
       throw new HubError("BAD_REQUEST", `scenario ${scenarioId} does not support ${language}`);
+    }
+    if (scenario.topicRequired && !topic) {
+      throw new HubError("BAD_REQUEST", `scenario ${scenarioId} needs an agenda`);
     }
     const { store, clock } = this.deps;
     const sessionId = this.deps.newId();
@@ -118,8 +141,10 @@ export class SessionHub {
       events,
       waiters,
       running: Promise.resolve(),
+      voice: false,
     };
     this.live.set(sessionId, session);
+    if (topic) engine.setTopic(topic);
     this.kick(session);
     return { sessionId };
   }
@@ -135,10 +160,13 @@ export class SessionHub {
         transcript: r.engine.transcript,
         report: r.engine.report,
         lastSeq: r.events.length,
+        topic: r.engine.topic,
       };
     }
     const stored = this.deps.store.session(sessionId);
     if (!stored) throw new HubError("NOT_FOUND", `unknown session: ${sessionId}`);
+    const events = this.deps.store.events(sessionId);
+    const agenda = events.findLast((e) => e.type === "topic.changed");
     return {
       sessionId,
       scenarioId: stored.scenarioId,
@@ -146,7 +174,8 @@ export class SessionHub {
       status: "ended",
       transcript: stored.transcript,
       report: stored.report,
-      lastSeq: this.deps.store.events(sessionId).length,
+      lastSeq: events.length,
+      topic: agenda?.type === "topic.changed" ? agenda.topic : undefined,
     };
   }
 
@@ -163,6 +192,7 @@ export class SessionHub {
     }
   }
 
+  /** Speaks now, or cuts in: words said mid-turn are recorded at the next turn boundary. */
   say(sessionId: string, text: string): void {
     const r = this.getLive(sessionId);
     try {
@@ -171,11 +201,43 @@ export class SessionHub {
       if (err instanceof NotUsersTurnError) throw new HubError("CONFLICT", err.message);
       throw err;
     }
-    this.kick(r);
+    this.resume(r);
   }
 
   raiseHand(sessionId: string): boolean {
     return this.getLive(sessionId).engine.raiseHand();
+  }
+
+  /** Changes the agenda live; the host picks it up on the next turn. */
+  setTopic(sessionId: string, topic: string): void {
+    const r = this.getLive(sessionId);
+    r.engine.setTopic(topic);
+    this.resume(r);
+  }
+
+  /** Cuts off the persona speaking; true when a turn was in flight. */
+  interrupt(sessionId: string): boolean {
+    const r = this.getLive(sessionId);
+    const interrupted = r.engine.interrupt();
+    this.resume(r);
+    return interrupted;
+  }
+
+  react(sessionId: string, reaction: Reaction): void {
+    this.getLive(sessionId).engine.react(reaction);
+  }
+
+  /** The client finished reading `turnId` aloud: the next persona may speak. */
+  ack(sessionId: string, turnId: string): void {
+    const r = this.getLive(sessionId);
+    if (r.pacing?.turnId === turnId) r.pacing.release();
+  }
+
+  /** With voice on, each turn waits for the client's ack (or a timeout) before the next. */
+  setPacing(sessionId: string, voice: boolean): void {
+    const r = this.getLive(sessionId);
+    r.voice = voice;
+    if (!voice) r.pacing?.release();
   }
 
   /**
@@ -188,6 +250,7 @@ export class SessionHub {
       this.state(sessionId); // throws NOT_FOUND for unknown ids
       return Promise.resolve();
     }
+    r.pacing?.release();
     const ending = r.engine.end().catch((err: unknown) => {
       console.error("[session] end failed", err);
     });
@@ -242,11 +305,38 @@ export class SessionHub {
     throw new HubError("NOT_FOUND", `unknown session: ${sessionId}`);
   }
 
+  /** Stops waiting on the current pause and makes sure the call is moving. */
+  private resume(r: LiveSession): void {
+    r.pacing?.release();
+    this.kick(r);
+  }
+
   private kick(r: LiveSession): void {
     r.running = r.running
-      .then(() => r.engine.runUntilUser())
+      .then(() => this.drive(r))
       .catch((err: unknown) => {
         console.error("[session] step failed", err);
       });
+  }
+
+  /** Runs turns until the user has the floor, pausing between them like a real call. */
+  private async drive(r: LiveSession): Promise<void> {
+    while (r.engine.status === "running") {
+      const before = r.engine.transcript.length;
+      await r.engine.step();
+      const turn = r.engine.transcript.at(-1);
+      const spoke = r.engine.transcript.length > before && turn && turn.speaker !== "user";
+      if (spoke && r.engine.status === "running") await this.pace(r, turn);
+    }
+  }
+
+  private async pace(r: LiveSession, turn: Turn): Promise<void> {
+    const pause = this.deps.pause ?? sleep;
+    const ms = r.voice ? speakingTimeMs(turn.text) : TEXT_PAUSE_MS;
+    await new Promise<void>((release) => {
+      r.pacing = { turnId: turn.id, release };
+      pause(ms).then(release, release);
+    });
+    r.pacing = undefined;
   }
 }

@@ -1,4 +1,9 @@
-import { LanguageSchema, LlmSettingsPatchSchema } from "@sim/contracts";
+import {
+  LanguageSchema,
+  LlmSettingsPatchSchema,
+  ReactionSchema,
+  TopicSchema,
+} from "@sim/contracts";
 import { scenarios } from "@sim/scenarios";
 import { initTRPC, TRPCError, tracked } from "@trpc/server";
 import { z } from "zod";
@@ -37,8 +42,16 @@ export function createAppRouter(hub: SessionHub, runtime: LlmRuntime) {
     }),
     session: t.router({
       create: t.procedure
-        .input(z.object({ scenarioId: z.string().min(1), language: LanguageSchema }))
-        .mutation(({ input }) => guard(() => hub.create(input.scenarioId, input.language))),
+        .input(
+          z.object({
+            scenarioId: z.string().min(1),
+            language: LanguageSchema,
+            topic: TopicSchema.optional(),
+          }),
+        )
+        .mutation(({ input }) =>
+          guard(() => hub.create(input.scenarioId, input.language, input.topic)),
+        ),
       state: t.procedure
         .input(SessionInput)
         .query(({ input }) => guard(() => hub.state(input.sessionId))),
@@ -55,6 +68,33 @@ export function createAppRouter(hub: SessionHub, runtime: LlmRuntime) {
       raiseHand: t.procedure
         .input(SessionInput)
         .mutation(({ input }) => ({ accepted: guard(() => hub.raiseHand(input.sessionId)) })),
+      setTopic: t.procedure
+        .input(SessionInput.extend({ topic: TopicSchema }))
+        .mutation(({ input }) => {
+          guard(() => hub.setTopic(input.sessionId, input.topic));
+          return { ok: true as const };
+        }),
+      interrupt: t.procedure
+        .input(SessionInput)
+        .mutation(({ input }) => ({ interrupted: guard(() => hub.interrupt(input.sessionId)) })),
+      react: t.procedure
+        .input(SessionInput.extend({ reaction: ReactionSchema }))
+        .mutation(({ input }) => {
+          guard(() => hub.react(input.sessionId, input.reaction));
+          return { ok: true as const };
+        }),
+      ack: t.procedure
+        .input(SessionInput.extend({ turnId: z.string().min(1) }))
+        .mutation(({ input }) => {
+          guard(() => hub.ack(input.sessionId, input.turnId));
+          return { ok: true as const };
+        }),
+      setPacing: t.procedure
+        .input(SessionInput.extend({ voice: z.boolean() }))
+        .mutation(({ input }) => {
+          guard(() => hub.setPacing(input.sessionId, input.voice));
+          return { ok: true as const };
+        }),
       events: t.procedure
         .input(SessionInput.extend({ lastEventId: z.string().nullish() }))
         .subscription(async function* ({ input, signal }) {
