@@ -1,0 +1,10 @@
+node_modules/
+.turbo/
+coverage/
+dist/
+.env
+.env.*
+!.env.example
+*.sqlite
+*.sqlite-journal
+.superpowers/
