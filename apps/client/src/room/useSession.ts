@@ -40,6 +40,7 @@ export function useSession(sessionId: string) {
     () => run(() => api.session.raiseHand.mutate({ sessionId })),
     [run, sessionId],
   );
+  const end = useCallback(() => run(() => api.session.end.mutate({ sessionId })), [run, sessionId]);
 
-  return { room, connection, actionError, say, raiseHand };
+  return { room, connection, actionError, say, raiseHand, end };
 }

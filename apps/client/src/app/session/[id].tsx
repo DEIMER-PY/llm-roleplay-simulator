@@ -14,10 +14,12 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useScenarios } from "../../api/useScenarios.ts";
+import { MetricsTable } from "../../room/MetricsTable.tsx";
 import type { RoomTurn } from "../../room/reducer.ts";
 import { useSession } from "../../room/useSession.ts";
 import { Avatar } from "../../ui/Avatar.tsx";
 import { useLanguage } from "../../ui/LanguageContext.tsx";
+import { Markdown } from "../../ui/Markdown.tsx";
 import { radius, space, type Theme, useTheme } from "../../ui/theme.ts";
 import { useDictation } from "../../voice/useDictation.ts";
 import { stopSpeaking, useVoiceOut } from "../../voice/useVoiceOut.ts";
@@ -31,7 +33,7 @@ export default function SessionRoom() {
   const { t } = useLanguage();
   const { scenarios } = useScenarios();
   const scenario = scenarios?.find((x) => x.id === params.scenario);
-  const { room, connection, actionError, say, raiseHand } = useSession(params.id);
+  const { room, connection, actionError, say, raiseHand, end } = useSession(params.id);
   const [draft, setDraft] = useState("");
   const [voiceOn, setVoiceOn] = useState(true);
   const list = useRef<FlatList<RoomTurn>>(null);
@@ -44,6 +46,7 @@ export default function SessionRoom() {
 
   const userRole = scenario?.userRole ?? "observer";
   const myTurn = room.status === "awaiting_user";
+  const live = room.status === "running" || room.status === "awaiting_user";
   const nameOf = (id: string) =>
     id === USER ? t.you : (scenario?.cast.find((p) => p.id === id)?.name ?? id);
   const colorOf = (id: string) =>
@@ -59,6 +62,12 @@ export default function SessionRoom() {
     void say(text);
   }
 
+  function finish() {
+    stopSpeaking();
+    dictation.stop();
+    void end();
+  }
+
   function hand() {
     stopSpeaking();
     void raiseHand();
@@ -67,15 +76,17 @@ export default function SessionRoom() {
   const statusText =
     room.status === "ended"
       ? t.ended
-      : myTurn
-        ? t.yourTurn
-        : userRole === "observer"
-          ? t.observing
-          : room.handRaised
-            ? t.handRaised
-            : userRole === "audience"
-              ? t.waitTurn
-              : t.othersSpeaking;
+      : room.status === "reporting"
+        ? t.reporting
+        : myTurn
+          ? t.yourTurn
+          : userRole === "observer"
+            ? t.observing
+            : room.handRaised
+              ? t.handRaised
+              : userRole === "audience"
+                ? t.waitTurn
+                : t.othersSpeaking;
 
   return (
     <KeyboardAvoidingView
@@ -87,15 +98,27 @@ export default function SessionRoom() {
         options={{
           title: scenario?.title[language] ?? "…",
           headerRight: () => (
-            <Pressable
-              onPress={() => setVoiceOn((v) => !v)}
-              accessibilityRole="switch"
-              accessibilityState={{ checked: voiceOn }}
-              accessibilityLabel={voiceOn ? t.voiceOn : t.voiceOff}
-              style={s.headerButton}
-            >
-              <Text style={s.headerButtonText}>{voiceOn ? "🔊" : "🔇"}</Text>
-            </Pressable>
+            <View style={s.headerActions}>
+              {live ? (
+                <Pressable
+                  onPress={finish}
+                  accessibilityRole="button"
+                  accessibilityLabel={t.endSession}
+                  style={s.endButton}
+                >
+                  <Text style={s.endButtonText}>{t.endSession}</Text>
+                </Pressable>
+              ) : null}
+              <Pressable
+                onPress={() => setVoiceOn((v) => !v)}
+                accessibilityRole="switch"
+                accessibilityState={{ checked: voiceOn }}
+                accessibilityLabel={voiceOn ? t.voiceOn : t.voiceOff}
+                style={s.headerButton}
+              >
+                <Text style={s.headerButtonText}>{voiceOn ? "🔊" : "🔇"}</Text>
+              </Pressable>
+            </View>
           ),
         }}
       />
@@ -125,7 +148,11 @@ export default function SessionRoom() {
         ) : null}
       </ScrollView>
 
-      {connection !== "live" ? (
+      {scenario?.kind === "benchmark" ? (
+        <MetricsTable scenario={scenario} turns={room.turns} t={t} />
+      ) : null}
+
+      {connection !== "live" && room.status !== "ended" ? (
         <Text style={s.banner}>{connection === "error" ? t.disconnected : t.connecting}</Text>
       ) : null}
 
@@ -136,6 +163,17 @@ export default function SessionRoom() {
         data={room.turns}
         keyExtractor={(turn) => turn.id}
         onContentSizeChange={() => list.current?.scrollToEnd({ animated: true })}
+        ListFooterComponent={
+          room.report.state === "none" ? undefined : (
+            <View style={s.report} accessibilityLabel={t.report}>
+              <Text style={s.reportTitle}>📋 {t.report}</Text>
+              <Markdown text={room.report.text + (room.report.state === "streaming" ? " ▍" : "")} />
+              {room.report.state === "error" ? (
+                <Text style={s.errorSmall}>{t.reportFailed}</Text>
+              ) : null}
+            </View>
+          )
+        }
         renderItem={({ item }) => {
           const mine = item.speaker === USER;
           return (
@@ -171,7 +209,7 @@ export default function SessionRoom() {
         </Text>
         {actionError ? <Text style={s.errorSmall}>{actionError}</Text> : null}
 
-        {userRole === "audience" && !myTurn && room.status !== "ended" ? (
+        {userRole === "audience" && !myTurn && live ? (
           <Pressable
             style={[s.secondary, room.handRaised && s.secondaryOn]}
             onPress={hand}
@@ -182,7 +220,7 @@ export default function SessionRoom() {
           </Pressable>
         ) : null}
 
-        {userRole !== "observer" && room.status !== "ended" ? (
+        {userRole !== "observer" && live ? (
           <View style={s.inputRow}>
             <TextInput
               style={s.input}
@@ -229,7 +267,26 @@ export default function SessionRoom() {
 const styles = (theme: Theme) =>
   StyleSheet.create({
     page: { flex: 1, backgroundColor: theme.bg },
+    headerActions: { flexDirection: "row", alignItems: "center" },
     headerButton: { paddingHorizontal: space.md },
+    endButton: {
+      borderWidth: 1,
+      borderColor: theme.danger,
+      borderRadius: radius.pill,
+      paddingHorizontal: space.md,
+      paddingVertical: space.xs,
+    },
+    endButtonText: { color: theme.danger, fontWeight: "600", fontSize: 13 },
+    report: {
+      marginTop: space.md,
+      padding: space.lg,
+      borderRadius: radius.md,
+      backgroundColor: theme.surface,
+      borderWidth: 1,
+      borderColor: theme.accent,
+      gap: space.sm,
+    },
+    reportTitle: { color: theme.accent, fontWeight: "700", fontSize: 13 },
     headerButtonText: { fontSize: 20 },
     stageScroll: { flexGrow: 0, flexShrink: 0 },
     stage: {

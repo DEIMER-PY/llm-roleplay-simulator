@@ -39,6 +39,18 @@ export const UI = {
     disconnected: "Conexión perdida, reintentando…",
     back: "Escenarios",
     failedTurn: "Este modelo no respondió",
+    endSession: "Terminar sesión",
+    reporting: "Generando el informe final…",
+    report: "Informe final",
+    reportFailed: "No se pudo generar el informe",
+    metrics: {
+      title: "Métricas en vivo",
+      name: "Modelo",
+      turns: "Turnos",
+      errors: "Errores",
+      ttft: "TTFT",
+      speed: "tok/s",
+    },
   },
   en: {
     appTitle: "AI Roleplay Simulator",
@@ -77,6 +89,18 @@ export const UI = {
     disconnected: "Connection lost, retrying…",
     back: "Scenarios",
     failedTurn: "This model did not answer",
+    endSession: "End session",
+    reporting: "Writing the final report…",
+    report: "Final report",
+    reportFailed: "The report could not be generated",
+    metrics: {
+      title: "Live metrics",
+      name: "Model",
+      turns: "Turns",
+      errors: "Errors",
+      ttft: "TTFT",
+      speed: "tok/s",
+    },
   },
 } as const satisfies Record<Language, unknown>;
 

@@ -63,4 +63,35 @@ describe("reduceRoom", () => {
     const again = reduceRoom(once, { type: "turn.delta", turnId: "t1", text: "Ho", seq: 2 });
     expect(again).toBe(once);
   });
+
+  it("keeps per-turn metrics for the live benchmark table", () => {
+    const metrics = { model: "m", ttftMs: 10, durationMs: 100, outputTokens: 5 };
+    const s = run([
+      { type: "turn.started", turnId: "t1", speaker: "lead", intent: "ask" },
+      { type: "turn.ended", turnId: "t1", metrics },
+    ]);
+    expect(s.turns[0]?.metrics).toEqual(metrics);
+  });
+
+  it("streams the final report, then ends", () => {
+    const streaming = run([
+      { type: "report.delta", text: "## Ve" },
+      { type: "report.delta", text: "redicto" },
+    ]);
+    expect(streaming.status).toBe("reporting");
+    expect(streaming.report).toEqual({ text: "## Veredicto", state: "streaming" });
+
+    const done = run([
+      { type: "report.delta", text: "## Ok" },
+      { type: "report.ended" },
+      { type: "session.ended", reason: "closed" },
+    ]);
+    expect(done.status).toBe("ended");
+    expect(done.report).toEqual({ text: "## Ok", state: "done" });
+  });
+
+  it("records a failed report", () => {
+    const s = run([{ type: "report.ended", error: "quota" }]);
+    expect(s.report).toEqual({ text: "", state: "error", error: "quota" });
+  });
 });

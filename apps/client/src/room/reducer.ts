@@ -1,4 +1,10 @@
-import { type SessionEvent, type Speaker, type TurnIntent, USER } from "@sim/contracts";
+import {
+  type CallMetrics,
+  type SessionEvent,
+  type Speaker,
+  type TurnIntent,
+  USER,
+} from "@sim/contracts";
 
 export interface RoomTurn {
   id: string;
@@ -8,14 +14,22 @@ export interface RoomTurn {
   text: string;
   state: "streaming" | "done" | "error";
   error?: string;
+  metrics?: CallMetrics;
+}
+
+export interface RoomReport {
+  text: string;
+  state: "none" | "streaming" | "done" | "error";
+  error?: string;
 }
 
 export interface RoomState {
   lastSeq: number;
   turns: RoomTurn[];
   speaking: Speaker | null;
-  status: "running" | "awaiting_user" | "ended";
+  status: "running" | "awaiting_user" | "reporting" | "ended";
   handRaised: boolean;
+  report: RoomReport;
 }
 
 export const initialRoom: RoomState = {
@@ -24,6 +38,7 @@ export const initialRoom: RoomState = {
   speaking: null,
   status: "running",
   handRaised: false,
+  report: { text: "", state: "none" },
 };
 
 /** Pure projection of the server's event log into what the room screen renders. */
@@ -57,7 +72,9 @@ export function reduceRoom(state: RoomState, event: SessionEvent): RoomState {
         ...s,
         speaking: null,
         turns: patch(s.turns, event.turnId, () =>
-          event.error ? { state: "error", error: event.error } : { state: "done" },
+          event.error
+            ? { state: "error", error: event.error, metrics: event.metrics }
+            : { state: "done", metrics: event.metrics },
         ),
       };
     case "hand.raised":
@@ -68,6 +85,20 @@ export function reduceRoom(state: RoomState, event: SessionEvent): RoomState {
         status: "running",
         handRaised: false,
         turns: [...s.turns, { id: event.turnId, speaker: USER, text: event.text, state: "done" }],
+      };
+    case "report.delta":
+      return {
+        ...s,
+        status: "reporting",
+        speaking: null,
+        report: { text: s.report.text + event.text, state: "streaming" },
+      };
+    case "report.ended":
+      return {
+        ...s,
+        report: event.error
+          ? { text: s.report.text, state: "error", error: event.error }
+          : { text: s.report.text, state: "done" },
       };
     case "session.ended":
       return { ...s, status: "ended", speaking: null };
