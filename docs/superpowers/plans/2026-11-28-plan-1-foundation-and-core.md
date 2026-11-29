@@ -145,7 +145,7 @@ Orden de reglas en `enforceTurnRules` (la primera que aplica gana):
   - regla 5: propuesta `nextSpeaker: "ghost"` → resultado igual a `fallback(ctx)` (usar un fallback espía que devuelve `{nextSpeaker: "pm", intent: "ask", reason: "fallback"}`).
   - regla 3: transcript `[lead, pm, hr]` sin turnos de usuario, `maxConsecutiveAiTurns: 3` → `nextSpeaker: "user"`, `reason: "user_turn_due"`.
   - regla 6 bloquea: transcript `[pm→user, lead→pm]`, propuesta `lead` → `fallback(ctx)`.
-  - regla 6 permite: transcript `[lead→pm, pm→lead]`, propuesta `lead` (último hablante es `pm`, así que no aplica) → intacta; y transcript `[pm, lead→lead]` no ocurre en la práctica, no se prueba.
+  - regla 6 permite: transcript `[lead→pm, pm→lead]`, propuesta `lead` (último hablante es `pm`, así que no aplica) → intacta.
 - [ ] **Step 2:** `pnpm --filter @sim/core test` → FAIL.
 - [ ] **Step 3:** Implementar `context.ts` y `turn-rules.ts`.
 - [ ] **Step 4:** Tests → PASS.
