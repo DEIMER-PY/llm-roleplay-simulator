@@ -1,0 +1,14 @@
+{
+  "name": "@sim/desktop",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "tauri": "tauri",
+    "icons": "tauri icon ../client/assets/icon.png",
+    "build": "pnpm -w build:web && pnpm --filter @sim/server build:sidecar && tauri build",
+    "dev": "tauri dev"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.12.4"
+  }
+}

@@ -10,7 +10,7 @@
 //   --sidecar  also copies the binary to apps/desktop/src-tauri/binaries/ with the
 //              target-triple name Tauri expects.
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync, copyFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
@@ -94,7 +94,12 @@ writeFileSync(
 // 5. Archive (zip on Windows via the system bsdtar, tar.gz elsewhere)
 const archive = join(out, "release", `${name}${win ? ".zip" : ".tar.gz"}`);
 const tar = win ? join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe") : "tar";
-run(tar, win ? ["-a", "-cf", archive, "-C", join(out, "release"), name] : ["-czf", archive, "-C", join(out, "release"), name]);
+run(
+  tar,
+  win
+    ? ["-a", "-cf", archive, "-C", join(out, "release"), name]
+    : ["-czf", archive, "-C", join(out, "release"), name],
+);
 
 // 6. Optional Tauri sidecar copy
 if (process.argv.includes("--sidecar")) {
