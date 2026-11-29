@@ -160,6 +160,8 @@ export const UI = {
     noHistory: "Las llamadas que termines aparecerán aquí.",
     historyTurns: (n: number) => `${n} turnos`,
     interrupted: "Interrumpida",
+    showAll: (n: number) => `Ver todas (${n})`,
+    showLess: "Ver menos",
     deleteCall: "Borrar grabación",
     replay: "Grabación",
     settings: {
@@ -350,6 +352,8 @@ export const UI = {
     noHistory: "Calls you finish will show up here.",
     historyTurns: (n: number) => `${n} turns`,
     interrupted: "Interrupted",
+    showAll: (n: number) => `Show all (${n})`,
+    showLess: "Show less",
     deleteCall: "Delete recording",
     replay: "Recording",
     settings: {
