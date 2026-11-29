@@ -15,8 +15,8 @@ describe("composePrompt", () => {
     expect(system?.role).toBe("system");
     const c = system?.content ?? "";
     const order = [
-      "Lucía",
       "Entrevista para backend senior",
+      "Lucía",
       "Responde exclusivamente en español.",
     ];
     const idx = order.map((s) => c.indexOf(s));
