@@ -13,7 +13,9 @@
     "lint:fix": "biome check --write .",
     "depcruise": "depcruise packages apps --config .dependency-cruiser.cjs",
     "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm depcruise",
-    "prepare": "git config core.hooksPath .githooks"
+    "prepare": "git config core.hooksPath .githooks",
+    "build:web": "pnpm --filter @sim/client export:web",
+    "build:exe": "pnpm build:web && pnpm --filter @sim/server build:exe"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",

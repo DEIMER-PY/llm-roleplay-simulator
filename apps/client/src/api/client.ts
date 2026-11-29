@@ -8,12 +8,15 @@ const API_PORT = 8787;
 
 /**
  * Resolves the API base URL without manual setup: an explicit EXPO_PUBLIC_API_URL wins;
- * on web the page host is used; on a phone the Expo dev-server host (same LAN) is used.
+ * an exported web build is served by the server itself (desktop app, single executable),
+ * so it uses its own origin; in development the page host or the Expo dev-server host
+ * (same LAN, for phones) is used with the API port.
  */
 export function apiBaseUrl(): string {
   const explicit = process.env.EXPO_PUBLIC_API_URL;
   if (explicit) return explicit.replace(/\/$/, "");
   if (Platform.OS === "web" && typeof window !== "undefined") {
+    if (!__DEV__) return window.location.origin;
     return `${window.location.protocol}//${window.location.hostname}:${API_PORT}`;
   }
   const host = Constants.expoConfig?.hostUri?.split(":")[0];
