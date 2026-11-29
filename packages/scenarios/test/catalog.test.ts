@@ -1,0 +1,36 @@
+import { ScenarioDefinitionSchema } from "@sim/contracts";
+import { describe, expect, it } from "vitest";
+import { findScenario, scenarios } from "../src/index.ts";
+
+describe("scenario catalog", () => {
+  it("contains only valid definitions", () => {
+    for (const s of scenarios) expect(ScenarioDefinitionSchema.safeParse(s).success).toBe(true);
+  });
+
+  it("has unique ids", () => {
+    const ids = scenarios.map((s) => s.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("covers every scenario kind", () => {
+    expect(new Set(scenarios.map((s) => s.kind))).toEqual(
+      new Set(["panel", "debate", "immersion", "benchmark"]),
+    );
+  });
+
+  it("supports Spanish and English everywhere", () => {
+    for (const s of scenarios) expect(s.languages).toEqual(expect.arrayContaining(["es", "en"]));
+  });
+
+  it("uses concrete models (not combos) in benchmarks", () => {
+    for (const s of scenarios.filter((x) => x.kind === "benchmark")) {
+      expect(s.cast.every((p) => p.model.kind === "model")).toBe(true);
+      expect(new Set(s.cast.map((p) => p.model.id)).size).toBe(s.cast.length);
+    }
+  });
+
+  it("finds by id", () => {
+    expect(findScenario("tech-panel")?.kind).toBe("panel");
+    expect(findScenario("nope")).toBeUndefined();
+  });
+});

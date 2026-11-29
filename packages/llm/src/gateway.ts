@@ -44,6 +44,7 @@ export function createGatewayLlm(opts: GatewayOptions): LlmPort {
         messages: conversationOf(messages),
         maxRetries: opts.maxRetries ?? 1,
         abortSignal: signal as AbortSignal | undefined,
+        onError: () => {}, // errors are surfaced through textStream instead of logged
       });
 
       async function* text(): AsyncGenerator<string> {

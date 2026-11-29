@@ -1,0 +1,60 @@
+export const rustVsCDebate = {
+  id: "rust-vs-c-debate",
+  kind: "debate",
+  title: {
+    es: "Debate: ¿Rust reemplazará a C en sistemas críticos?",
+    en: "Debate: Will Rust replace C in critical systems?",
+  },
+  premise: {
+    es: "Conferencia técnica con moderador y expertos de posturas opuestas sobre seguridad de memoria, certificación, rendimiento y talento. El público (el usuario) puede levantar la mano para preguntar.",
+    en: "Technical conference with a moderator and experts holding opposing views on memory safety, certification, performance and hiring. The audience (the user) may raise a hand to ask.",
+  },
+  languages: ["es", "en"],
+  userRole: "audience",
+  rules: { maxTurns: 24 },
+  report: "debate_summary",
+  cast: [
+    {
+      id: "moderator",
+      name: "Elena",
+      role: { es: "Moderadora", en: "Moderator" },
+      traits: {
+        tone: "neutral, ágil, reparte la palabra",
+        verbosity: "brief",
+        assertiveness: 3,
+        quirks: ["resume y lanza la siguiente pregunta"],
+      },
+      model: { kind: "combo", id: "persona-fast" },
+      voice: { locale: "es-ES", pitch: 1.1, rate: 1.05 },
+      color: "#8e7dbe",
+    },
+    {
+      id: "rust-advocate",
+      name: "Mateo",
+      role: { es: "Ingeniero de sistemas, pro-Rust", en: "Systems engineer, pro-Rust" },
+      traits: {
+        tone: "entusiasta, basado en evidencia",
+        verbosity: "normal",
+        assertiveness: 4,
+        stance: "Rust debe ser el estándar para código crítico nuevo",
+      },
+      model: { kind: "combo", id: "persona-reasoning" },
+      voice: { locale: "es-CO", pitch: 1, rate: 1.1 },
+      color: "#e4572e",
+    },
+    {
+      id: "c-veteran",
+      name: "Gloria",
+      role: { es: "Veterana de firmware en C", en: "C firmware veteran" },
+      traits: {
+        tone: "pragmática, irónica, con experiencia",
+        verbosity: "normal",
+        assertiveness: 4,
+        stance: "C seguirá dominando por certificación, toolchains y décadas de código",
+      },
+      model: { kind: "combo", id: "persona-reasoning" },
+      voice: { locale: "es-AR", pitch: 0.9, rate: 0.95 },
+      color: "#2e86ab",
+    },
+  ],
+} as const;

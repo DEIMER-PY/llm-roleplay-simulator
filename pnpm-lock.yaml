@@ -215,6 +215,12 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
 
+  packages/scenarios:
+    dependencies:
+      '@sim/contracts':
+        specifier: workspace:*
+        version: link:../contracts
+
 packages:
 
   '@ai-sdk/gateway@4.0.157':
