@@ -9,14 +9,14 @@ Simulador multiplataforma (web, Android, iOS) donde varios LLM gratuitos interpr
 
 ## Estado
 
-| Pieza | Estado |
-|---|---|
-| `packages/contracts` — esquemas Zod (escenarios, personas, turnos, eventos) | ✅ |
-| `packages/core` — reglas de turno, directores, composer de prompts, motor de sesión | ✅ |
-| `packages/llm` + `apps/server` (Hono + tRPC + OmniRoute) | Plan 2 |
-| `apps/client` (Expo: web, Android, iOS) + voz | Plan 3 |
-| Director LLM, escenarios de ejemplo, i18n | Plan 4 |
-| Benchmark y persistencia | Plan 5 |
+| Pieza                                                                               | Estado |
+| ----------------------------------------------------------------------------------- | ------ |
+| `packages/contracts` — esquemas Zod (escenarios, personas, turnos, eventos)         | ✅     |
+| `packages/core` — reglas de turno, directores, composer de prompts, motor de sesión | ✅     |
+| `packages/llm` + `apps/server` (Hono + tRPC + OmniRoute)                            | Plan 2 |
+| `apps/client` (Expo: web, Android, iOS) + voz                                       | Plan 3 |
+| Director LLM, escenarios de ejemplo, i18n                                           | Plan 4 |
+| Benchmark y persistencia                                                            | Plan 5 |
 
 ## Arquitectura
 
