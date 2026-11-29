@@ -1,0 +1,167 @@
+import {
+  type CallMetrics,
+  type DirectorDecision,
+  type Language,
+  type PersonaDefinition,
+  type ScenarioDefinition,
+  type SessionEventInput,
+  type Speaker,
+  type Turn,
+  USER,
+} from "@sim/contracts";
+import type { ResilientDirector } from "../director/resilient.ts";
+import { NotUsersTurnError } from "../errors.ts";
+import type { Clock, EventPublisher, IdFactory, LlmPort } from "../ports.ts";
+import { composePrompt } from "../prompt/composer.ts";
+import { Floor } from "./floor.ts";
+
+export type SessionStatus = "running" | "awaiting_user" | "ended";
+
+export interface SessionEngineDeps {
+  scenario: ScenarioDefinition;
+  language: Language;
+  director: ResilientDirector;
+  llm: LlmPort;
+  publisher: EventPublisher;
+  clock: Clock;
+  newId: IdFactory;
+}
+
+/**
+ * Runs one session: asks the director who speaks next, gives that persona the floor,
+ * streams its reply as events, and stops whenever the user is due or the session ends.
+ */
+export class SessionEngine {
+  private readonly turns: Turn[] = [];
+  private readonly floor = new Floor();
+  private currentStatus: SessionStatus = "running";
+  private handRaised = false;
+  private seq = 0;
+  private queue: Promise<void> = Promise.resolve();
+
+  constructor(private readonly deps: SessionEngineDeps) {}
+
+  get transcript(): readonly Turn[] {
+    return this.turns;
+  }
+
+  get status(): SessionStatus {
+    return this.currentStatus;
+  }
+
+  get floorHolder(): Speaker | null {
+    return this.floor.holder;
+  }
+
+  raiseHand(): void {
+    this.handRaised = true;
+    this.emit({ type: "hand.raised" });
+  }
+
+  submitUserTurn(text: string): Turn {
+    if (this.currentStatus !== "awaiting_user") throw new NotUsersTurnError(this.currentStatus);
+    const now = this.deps.clock.now();
+    const turn: Turn = {
+      id: this.deps.newId(),
+      speaker: USER,
+      intent: "follow_up",
+      text,
+      startedAt: now,
+      endedAt: now,
+    };
+    this.turns.push(turn);
+    this.handRaised = false;
+    this.currentStatus = "running";
+    this.emit({ type: "user.spoke", turnId: turn.id, text });
+    return turn;
+  }
+
+  /** Runs one director decision + turn. Concurrent calls are queued, never interleaved. */
+  step(): Promise<void> {
+    this.queue = this.queue.then(() => this.runStep());
+    return this.queue;
+  }
+
+  async runUntilUser(): Promise<void> {
+    while (this.currentStatus === "running") await this.step();
+  }
+
+  private async runStep(): Promise<void> {
+    if (this.currentStatus !== "running") return;
+    const { scenario, language } = this.deps;
+    const { decision, source } = await this.deps.director.decide({
+      scenario,
+      language,
+      transcript: this.turns,
+      handRaised: this.handRaised,
+    });
+    this.emit({ type: "director.decided", decision, source });
+
+    if (decision.intent === "close") {
+      this.currentStatus = "ended";
+      const reason = decision.reason === "max_turns" ? "max_turns" : "closed";
+      this.emit({ type: "session.ended", reason });
+      return;
+    }
+    if (decision.nextSpeaker === USER) {
+      this.currentStatus = "awaiting_user";
+      return;
+    }
+    const persona = scenario.cast.find((p) => p.id === decision.nextSpeaker);
+    if (persona) await this.speak(persona, decision);
+  }
+
+  private async speak(persona: PersonaDefinition, decision: DirectorDecision): Promise<void> {
+    const { scenario, language, llm, clock } = this.deps;
+    const turnId = this.deps.newId();
+    const startedAt = clock.now();
+    let text = "";
+    let metrics: CallMetrics | undefined;
+    let error: string | undefined;
+
+    this.floor.take(persona.id);
+    this.emit({
+      type: "turn.started",
+      turnId,
+      speaker: persona.id,
+      addressing: decision.addressing,
+      intent: decision.intent,
+    });
+    try {
+      const messages = composePrompt({
+        scenario,
+        persona,
+        language,
+        decision,
+        transcript: this.turns,
+      });
+      const stream = llm.streamText({ model: persona.model, messages });
+      for await (const chunk of stream.textStream) {
+        text += chunk;
+        this.emit({ type: "turn.delta", turnId, text: chunk });
+      }
+      metrics = await stream.metrics;
+    } catch (err) {
+      error = err instanceof Error ? err.message : String(err);
+    } finally {
+      this.floor.release(persona.id);
+    }
+
+    this.turns.push({
+      id: turnId,
+      speaker: persona.id,
+      addressing: decision.addressing,
+      intent: decision.intent,
+      text,
+      startedAt,
+      endedAt: clock.now(),
+      error,
+    });
+    this.emit({ type: "turn.ended", turnId, metrics, error });
+  }
+
+  private emit(event: SessionEventInput): void {
+    this.seq += 1;
+    this.deps.publisher.publish({ ...event, seq: this.seq });
+  }
+}

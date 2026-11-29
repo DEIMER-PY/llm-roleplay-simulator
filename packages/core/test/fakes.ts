@@ -1,18 +1,29 @@
 import {
+  type ModelRef,
   type PersonaDefinition,
   type ScenarioDefinition,
   ScenarioDefinitionSchema,
+  type SessionEvent,
   type Speaker,
   type Turn,
 } from "@sim/contracts";
+import type {
+  ChatMessage,
+  Clock,
+  EventPublisher,
+  IdFactory,
+  LlmPort,
+  LlmStream,
+} from "../src/ports.ts";
 
+/** Test persona whose model id equals its persona id, so FakeLlm can tell speakers apart. */
 export function persona(id: string, name = id.toUpperCase()): PersonaDefinition {
   return {
     id,
     name,
     role: { es: `rol ${id}`, en: `role ${id}` },
     traits: { tone: "directo", verbosity: "normal", assertiveness: 3 },
-    model: { kind: "combo", id: "persona-fast" },
+    model: { kind: "model", id },
     color: "#112233",
   };
 }
@@ -41,4 +52,58 @@ let n = 0;
 export function turn(speaker: Speaker, addressing?: Speaker, text = "..."): Turn {
   n += 1;
   return { id: `t${n}`, speaker, addressing, intent: "ask", text, startedAt: n, endedAt: n };
+}
+
+export interface FakeLlmOptions {
+  failAfter?: { personaId: string; chunks: number };
+  gate?: { personaId: string; afterChunks: number; until: Promise<void> };
+}
+
+/** Scripted LlmPort: each call for a model id streams that id's next scripted line. */
+export class FakeLlm implements LlmPort {
+  private readonly cursor = new Map<string, number>();
+
+  constructor(
+    private readonly scripts: Record<string, string[][]>,
+    private readonly opts: FakeLlmOptions = {},
+  ) {}
+
+  streamText(req: { model: ModelRef; messages: ChatMessage[] }): LlmStream {
+    const id = req.model.id;
+    const i = this.cursor.get(id) ?? 0;
+    this.cursor.set(id, i + 1);
+    const chunks = this.scripts[id]?.[i] ?? [`${id}-${i}`];
+    const { failAfter, gate } = this.opts;
+    async function* gen() {
+      for (const [k, chunk] of chunks.entries()) {
+        if (gate?.personaId === id && k === gate.afterChunks) await gate.until;
+        if (failAfter?.personaId === id && k === failAfter.chunks) throw new Error("upstream 503");
+        yield chunk;
+      }
+    }
+    return { textStream: gen(), metrics: Promise.resolve({ model: id, ttftMs: 1, durationMs: 2 }) };
+  }
+}
+
+export function deferred() {
+  let resolve: () => void = () => {};
+  const promise = new Promise<void>((r) => {
+    resolve = r;
+  });
+  return { promise, resolve: () => resolve() };
+}
+
+export function collectEvents(): EventPublisher & { events: SessionEvent[] } {
+  const events: SessionEvent[] = [];
+  return { events, publish: (e) => void events.push(e) };
+}
+
+export function counterClock(): Clock {
+  let t = 0;
+  return { now: () => ++t };
+}
+
+export function counterIds(): IdFactory {
+  let i = 0;
+  return () => `turn-${++i}`;
 }
