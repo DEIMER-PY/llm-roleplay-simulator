@@ -15,6 +15,22 @@ export const VoiceSchema = z.object({
 });
 export type Voice = z.infer<typeof VoiceSchema>;
 
+/**
+ * Look of the persona's illustrated avatar. Every field is optional: missing ones are
+ * derived from the persona id, so two personas never look alike by accident.
+ */
+export const AvatarSchema = z.object({
+  /** Index into the client's skin tone palette (0 lightest … 5 deepest). */
+  skin: z.number().int().min(0).max(5).optional(),
+  hair: z.enum(["short", "long", "bun", "curly", "bald", "bob"]).optional(),
+  hairColor: z
+    .string()
+    .regex(/^#[0-9a-fA-F]{6}$/)
+    .optional(),
+  accessory: z.enum(["none", "glasses", "beard", "earrings"]).optional(),
+});
+export type Avatar = z.infer<typeof AvatarSchema>;
+
 export const PersonaIdSchema = z.string().regex(/^[a-z0-9-]+$/, "persona id must be a slug");
 
 export const PersonaDefinitionSchema = z.object({
@@ -31,6 +47,7 @@ export const PersonaDefinitionSchema = z.object({
   }),
   model: ModelRefSchema,
   voice: VoiceSchema.optional(),
+  avatar: AvatarSchema.optional(),
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/, "color must be #rrggbb"),
 });
 export type PersonaDefinition = z.infer<typeof PersonaDefinitionSchema>;

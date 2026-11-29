@@ -10,6 +10,7 @@ export const UI = {
     serverDown:
       "No hay conexión con el servidor. Arráncalo con `pnpm --filter @sim/server dev` y recarga.",
     kinds: {
+      meeting: "Reuniones",
       panel: "Entrevistas",
       debate: "Debates",
       immersion: "Idiomas",
@@ -118,6 +119,7 @@ export const UI = {
       debate: "Debates",
       immersion: "Languages",
       benchmark: "Benchmarks",
+      meeting: "Meetings",
     } satisfies Record<ScenarioKind, string>,
     roles: {
       participant: "You take part in the call",

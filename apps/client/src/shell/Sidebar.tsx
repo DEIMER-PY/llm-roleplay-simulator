@@ -8,6 +8,7 @@ import type { UiCopy } from "../i18n/ui.ts";
 import { font, radius, space, type Theme, type, useTheme } from "../ui/theme.ts";
 
 const KIND_ICON: Record<ScenarioKind, ComponentProps<typeof Ionicons>["name"]> = {
+  meeting: "people-outline",
   panel: "briefcase-outline",
   debate: "mic-outline",
   immersion: "chatbubbles-outline",

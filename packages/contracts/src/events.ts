@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MoodSchema, ReactionSchema, TopicSchema } from "./live.ts";
 import {
   CallMetricsSchema,
   DirectorDecisionSchema,
@@ -31,6 +32,11 @@ export const SessionEventSchema = z.discriminatedUnion("type", [
     decision: DirectorDecisionSchema,
     source: z.enum(["llm", "heuristic"]),
   }),
+  z.object({ ...base, type: z.literal("turn.mood"), turnId: z.string(), mood: MoodSchema }),
+  /** The user cut the turn short; a turn.ended follows. */
+  z.object({ ...base, type: z.literal("turn.interrupted"), turnId: z.string() }),
+  z.object({ ...base, type: z.literal("topic.changed"), topic: TopicSchema }),
+  z.object({ ...base, type: z.literal("user.reacted"), reaction: ReactionSchema }),
   z.object({ ...base, type: z.literal("hand.raised") }),
   z.object({ ...base, type: z.literal("user.spoke"), turnId: z.string(), text: z.string() }),
   z.object({

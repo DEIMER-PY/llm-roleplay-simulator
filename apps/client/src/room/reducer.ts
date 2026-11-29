@@ -1,6 +1,7 @@
 import {
   type CallMetrics,
   type DirectorDecision,
+  type Mood,
   type SessionEvent,
   type Speaker,
   type TurnIntent,
@@ -16,6 +17,8 @@ export interface RoomTurn {
   state: "streaming" | "done" | "error";
   error?: string;
   metrics?: CallMetrics;
+  mood?: Mood;
+  interrupted?: boolean;
 }
 
 export interface RoomReport {
@@ -33,6 +36,8 @@ export interface RoomState {
   report: RoomReport;
   /** Latest floor decision, shown on the table so the moderation is visible. */
   decision: DirectorDecision | null;
+  /** Today's agenda, when the user set one. */
+  topic?: string;
 }
 
 export const initialRoom: RoomState = {
@@ -83,6 +88,14 @@ export function reduceRoom(state: RoomState, event: SessionEvent): RoomState {
             : { state: "done", metrics: event.metrics },
         ),
       };
+    case "turn.mood":
+      return { ...s, turns: patch(s.turns, event.turnId, () => ({ mood: event.mood })) };
+    case "turn.interrupted":
+      return { ...s, turns: patch(s.turns, event.turnId, () => ({ interrupted: true })) };
+    case "topic.changed":
+      return { ...s, topic: event.topic };
+    case "user.reacted":
+      return s;
     case "hand.raised":
       return { ...s, handRaised: true };
     case "user.spoke":

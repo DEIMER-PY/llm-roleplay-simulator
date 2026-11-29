@@ -31,6 +31,8 @@ export const REPORT_COPY: Record<Language, ReportCopy> = {
         "Crea un glosario de los modismos y expresiones regionales que aparecieron (expresión, significado, equivalente neutro) y 3 preguntas de comprensión para el usuario.",
       benchmark:
         "Actúa como juez: compara la calidad técnica, claridad y colaboración de cada modelo usando la conversación y la tabla de métricas, y declara un ganador justificado.",
+      minutes:
+        "Redacta el acta de la reunión: temas tratados (en orden, incluidos los cambios de tema), postura de cada participante, acuerdos, desacuerdos abiertos y una lista de pendientes con responsable.",
     },
     metricsHeader: "Métricas por modelo",
     transcriptHeader: "Transcripción:",
@@ -47,6 +49,8 @@ export const REPORT_COPY: Record<Language, ReportCopy> = {
         "Build a glossary of the idioms and regional expressions that came up (expression, meaning, neutral equivalent) and 3 comprehension questions for the user.",
       benchmark:
         "Act as a judge: compare each model's technical quality, clarity and collaboration using the conversation and the metrics table, and declare a justified winner.",
+      minutes:
+        "Write the meeting minutes: topics covered (in order, including topic changes), each participant's position, agreements, open disagreements and a list of action items with an owner.",
     },
     metricsHeader: "Per-model metrics",
     transcriptHeader: "Transcript:",

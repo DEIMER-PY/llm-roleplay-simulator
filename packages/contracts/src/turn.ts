@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MoodSchema } from "./live.ts";
 
 /** A persona id, or "user" for the human participant. */
 export const SpeakerSchema = z.string().min(1);
@@ -41,5 +42,8 @@ export const TurnSchema = z.object({
   endedAt: z.number(),
   error: z.string().optional(),
   metrics: CallMetricsSchema.optional(),
+  mood: MoodSchema.optional(),
+  /** The user cut this turn short; `text` holds what was said until then. */
+  interrupted: z.boolean().optional(),
 });
 export type Turn = z.infer<typeof TurnSchema>;

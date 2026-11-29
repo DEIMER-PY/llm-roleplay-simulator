@@ -2,7 +2,7 @@ import { z } from "zod";
 import { LanguageSchema, LocalizedTextSchema } from "./language.ts";
 import { PersonaDefinitionSchema } from "./persona.ts";
 
-export const ScenarioKindSchema = z.enum(["panel", "debate", "immersion", "benchmark"]);
+export const ScenarioKindSchema = z.enum(["panel", "debate", "immersion", "benchmark", "meeting"]);
 export type ScenarioKind = z.infer<typeof ScenarioKindSchema>;
 
 export const TurnRulesSchema = z.object({
@@ -32,6 +32,8 @@ export const ScenarioDefinitionSchema = z.object({
       }
     }),
   rules: TurnRulesSchema.prefault({}),
-  report: z.enum(["evaluation", "debate_summary", "glossary", "benchmark"]),
+  report: z.enum(["evaluation", "debate_summary", "glossary", "benchmark", "minutes"]),
+  /** The user must set the agenda before the call starts (open meetings). */
+  topicRequired: z.boolean().optional(),
 });
 export type ScenarioDefinition = z.infer<typeof ScenarioDefinitionSchema>;
