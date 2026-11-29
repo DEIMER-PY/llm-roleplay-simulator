@@ -1,4 +1,4 @@
-import type { ChatMessage, LlmPort, LlmStream } from "@sim/core";
+import { type ChatMessage, type LlmPort, type LlmStream, REPORT_COPY } from "@sim/core";
 
 export interface MockOptions {
   /** Delay between chunks, to make streaming visible in the UI. */
@@ -64,9 +64,9 @@ export function createMockLlm(opts: MockOptions = {}): LlmPort {
       const started = Date.now();
       const system = messages.find((m) => m.role === "system")?.content ?? "";
       const lang: Lang = system.includes("Respond exclusively in English.") ? "en" : "es";
-      const to = lastSpeaker(messages);
-      const pool = !to ? OPENING[lang] : USER_LABELS.has(to) ? TO_USER[lang] : TO_PERSONA[lang];
-      const line = (pool[pick(pool.length)] ?? pool[0] ?? "").replace("{to}", to ?? "");
+      const line = system.startsWith(REPORT_COPY[lang].system)
+        ? mockReport(lang, messages)
+        : reply(lang, lastSpeaker(messages), pick);
       const words = line.split(/(?<= )/);
 
       async function* gen(): AsyncGenerator<string> {
@@ -84,6 +84,36 @@ export function createMockLlm(opts: MockOptions = {}): LlmPort {
       return { textStream: gen(), metrics };
     },
   };
+}
+
+function reply(lang: Lang, to: string | undefined, pick: (n: number) => number): string {
+  const pool = !to ? OPENING[lang] : USER_LABELS.has(to) ? TO_USER[lang] : TO_PERSONA[lang];
+  return (pool[pick(pool.length)] ?? pool[0] ?? "").replace("{to}", to ?? "");
+}
+
+const REPORT_TEXT: Record<Lang, { title: string; turns: string; note: string }> = {
+  es: {
+    title: "## Informe (modo demo sin API key)",
+    turns: "intervenciones",
+    note: "Configura OMNIROUTE_API_KEY para obtener un análisis real generado por un modelo.",
+  },
+  en: {
+    title: "## Report (demo mode, no API key)",
+    turns: "turns",
+    note: "Set OMNIROUTE_API_KEY to get a real model-written analysis.",
+  },
+};
+
+/** Deterministic Markdown report: turn count per speaker found in the transcript. */
+function mockReport(lang: Lang, messages: ChatMessage[]): string {
+  const copy = REPORT_TEXT[lang];
+  const counts = new Map<string, number>();
+  for (const line of messages.at(-1)?.content.split("\n") ?? []) {
+    const name = line.match(/^([^:|]{1,40}): /)?.[1];
+    if (name) counts.set(name, (counts.get(name) ?? 0) + 1);
+  }
+  const rows = [...counts].map(([name, n]) => `- **${name}**: ${n} ${copy.turns}`);
+  return [copy.title, "", ...rows, "", `> ${copy.note}`].join("\n");
 }
 
 function lastSpeaker(messages: ChatMessage[]): string | undefined {

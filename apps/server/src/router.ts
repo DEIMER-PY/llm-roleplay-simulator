@@ -35,6 +35,10 @@ export function createAppRouter(hub: SessionHub) {
           guard(() => hub.say(input.sessionId, input.text));
           return { ok: true as const };
         }),
+      end: t.procedure.input(SessionInput).mutation(async ({ input }) => {
+        await guard(() => hub.end(input.sessionId));
+        return { ok: true as const };
+      }),
       raiseHand: t.procedure
         .input(SessionInput)
         .mutation(({ input }) => ({ accepted: guard(() => hub.raiseHand(input.sessionId)) })),

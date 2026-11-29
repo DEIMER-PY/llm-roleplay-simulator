@@ -1,3 +1,4 @@
+import { REPORT_COPY } from "@sim/core";
 import { describe, expect, it } from "vitest";
 import { createMockLlm } from "../src/mock.ts";
 import { drain } from "./helpers.ts";
@@ -61,5 +62,19 @@ describe("createMockLlm", () => {
         }),
       ).then((c) => c.join(""));
     expect(await call()).not.toBe(await call());
+  });
+
+  it("writes a Markdown report for report prompts", async () => {
+    const stream = createMockLlm({ delayMs: 0 }).streamText({
+      model,
+      messages: [
+        { role: "system", content: `${REPORT_COPY.en.system}\n\nRespond exclusively in English.` },
+        { role: "user", content: "Task\n\nLEAD: Hi\nUser: Hello\nLEAD: Next" },
+      ],
+    });
+    const text = (await drain(stream)).join("");
+    expect(text).toMatch(/^## Report/);
+    expect(text).toContain("**LEAD**: 2 turns");
+    expect(text).toContain("**User**: 1 turns");
   });
 });

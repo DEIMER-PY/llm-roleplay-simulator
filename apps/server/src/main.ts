@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { serve } from "@hono/node-server";
-import { HeuristicDirector } from "@sim/core";
+import type { ModelRef } from "@sim/contracts";
+import { type DirectorPolicy, HeuristicDirector, LlmDirector } from "@sim/core";
 import { createGatewayLlm, createMockLlm } from "@sim/llm";
 import { createApp } from "./app.ts";
 import { loadConfig } from "./config.ts";
@@ -12,10 +13,18 @@ const llm =
     ? createGatewayLlm({ baseURL: config.gateway.baseURL, apiKey: config.gateway.apiKey })
     : createMockLlm();
 
+const combo = (id: string): ModelRef => ({ kind: "combo", id });
+const gateway = config.llmMode === "gateway";
+// The AI director picks speakers from context; the heuristic one is its offline fallback.
+const director: DirectorPolicy = gateway
+  ? new LlmDirector(llm, combo(config.gateway.directorModel))
+  : new HeuristicDirector();
+
 const hub = new SessionHub({
   llm,
-  director: new HeuristicDirector(),
-  directorSource: "heuristic",
+  director,
+  directorSource: gateway ? "llm" : "heuristic",
+  reporter: gateway ? combo(config.gateway.reporterModel) : { kind: "model", id: "mock" },
   clock: { now: () => Date.now() },
   newId: randomUUID,
 });

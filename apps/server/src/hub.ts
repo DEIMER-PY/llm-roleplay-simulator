@@ -1,4 +1,4 @@
-import type { Language, ScenarioDefinition, SessionEvent, Turn } from "@sim/contracts";
+import type { Language, ModelRef, ScenarioDefinition, SessionEvent, Turn } from "@sim/contracts";
 import {
   type Clock,
   type DirectorPolicy,
@@ -30,6 +30,8 @@ export interface SessionHubDeps {
   directorSource: "llm" | "heuristic";
   clock: Clock;
   newId: IdFactory;
+  /** Writes the end-of-session report; omit to end sessions without one. */
+  reporter?: ModelRef;
 }
 
 export interface SessionState {
@@ -38,6 +40,7 @@ export interface SessionState {
   language: Language;
   status: SessionStatus;
   transcript: readonly Turn[];
+  report: string;
   lastSeq: number;
 }
 
@@ -86,6 +89,7 @@ export class SessionHub {
       },
       clock: this.deps.clock,
       newId: this.deps.newId,
+      reporter: this.deps.reporter,
     });
     const record: SessionRecord = {
       scenario,
@@ -108,6 +112,7 @@ export class SessionHub {
       language: r.language,
       status: r.engine.status,
       transcript: r.engine.transcript,
+      report: r.engine.report,
       lastSeq: r.events.length,
     };
   }
@@ -125,6 +130,19 @@ export class SessionHub {
 
   raiseHand(sessionId: string): boolean {
     return this.get(sessionId).engine.raiseHand();
+  }
+
+  /**
+   * Ends the session after the in-flight turn (the engine serializes it) and writes the
+   * report. Resolves once the session has fully ended.
+   */
+  end(sessionId: string): Promise<void> {
+    const r = this.get(sessionId);
+    const ending = r.engine.end().catch((err: unknown) => {
+      console.error("[session] end failed", err);
+    });
+    r.running = Promise.all([r.running, ending]).then(() => undefined);
+    return r.running;
   }
 
   /** Resolves once the session has stopped generating (waiting for the user or ended). */

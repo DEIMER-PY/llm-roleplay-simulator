@@ -10,5 +10,6 @@ export function testHub(): SessionHub {
     directorSource: "heuristic",
     clock: { now: () => Date.now() },
     newId: () => `id-${++id}`,
+    reporter: { kind: "model", id: "mock" },
   });
 }

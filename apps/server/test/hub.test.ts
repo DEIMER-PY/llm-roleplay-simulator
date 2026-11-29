@@ -59,4 +59,25 @@ describe("SessionHub", () => {
     const { sessionId } = hub.create("rust-vs-c-debate", "en");
     expect(() => hub.say(sessionId, "hi")).toThrow(expect.objectContaining({ code: "CONFLICT" }));
   });
+
+  it("ends a session on request, streams the report and closes subscriptions", async () => {
+    const hub = testHub();
+    const { sessionId } = hub.create("tech-panel", "en");
+    await hub.idle(sessionId);
+    await hub.end(sessionId);
+    const state = hub.state(sessionId);
+    expect(state.status).toBe("ended");
+    expect(state.report).toMatch(/^## Report/);
+    const types: string[] = [];
+    for await (const e of hub.events(sessionId, 0)) types.push(e.type);
+    expect(types.slice(-2)).toEqual(["report.ended", "session.ended"]);
+  });
+
+  it("ending twice is harmless", async () => {
+    const hub = testHub();
+    const { sessionId } = hub.create("rust-vs-c-debate", "es");
+    await Promise.all([hub.end(sessionId), hub.end(sessionId)]);
+    const ended = hub.state(sessionId);
+    expect(ended.status).toBe("ended");
+  });
 });
