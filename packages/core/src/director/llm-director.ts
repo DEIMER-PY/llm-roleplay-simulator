@@ -6,6 +6,7 @@ import {
   TurnIntentSchema,
   USER,
 } from "@sim/contracts";
+import { OUTPUT_TOKENS } from "../llm/budgets.ts";
 import { collectText } from "../llm/collect.ts";
 import type { ChatMessage, DirectorPolicy, LlmPort } from "../ports.ts";
 import { transcriptLines } from "../prompt/transcript.ts";
@@ -55,7 +56,11 @@ export class LlmDirector implements DirectorPolicy {
 
   async decide(ctx: DirectorContext): Promise<DirectorDecision> {
     const reply = await collectText(
-      this.llm.streamText({ model: this.model, messages: directorPrompt(ctx) }),
+      this.llm.streamText({
+        model: this.model,
+        messages: directorPrompt(ctx),
+        maxOutputTokens: OUTPUT_TOKENS.director,
+      }),
     );
     return parseDirectorReply(reply);
   }

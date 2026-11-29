@@ -23,6 +23,14 @@ describe("createGatewayLlm", () => {
     expect(body.messages[0]).toMatchObject({ role: "system", content: "Eres Lucía." });
   });
 
+  it("sends the output cap as max_tokens", async () => {
+    const fetch = vi.fn(async () => sseResponse(["ok"]));
+    const llm = createGatewayLlm({ baseURL: "http://gw/v1", apiKey: "k", fetch });
+    await drain(llm.streamText({ model, messages, maxOutputTokens: 400 }));
+    const [, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(String(init.body)).max_tokens).toBe(400);
+  });
+
   it("propagates gateway errors through the text stream", async () => {
     const fetch = vi.fn(
       async () =>

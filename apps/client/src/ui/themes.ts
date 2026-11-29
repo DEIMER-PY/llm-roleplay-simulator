@@ -1,3 +1,5 @@
+import { inkOn, shade } from "./color.ts";
+
 /**
  * Colour themes for the "desk" (lists, settings, thread). Each has a light and a dark
  * variant; the user picks a theme and a scheme (system, light or dark) in Settings. The
@@ -203,7 +205,37 @@ export const THEMES: readonly ThemeDef[] = [
   ),
 ];
 
-export const THEME_IDS = THEMES.map((x) => x.id);
+/** "Your own": Graphite's neutrals with an accent the user picks from ACCENTS. */
+export const CUSTOM_THEME = "custom";
+
+export const ACCENTS = [
+  "#2563EB",
+  "#4F46E5",
+  "#7C3AED",
+  "#C026D3",
+  "#DB2777",
+  "#DC2626",
+  "#EA580C",
+  "#CA8A04",
+  "#16A34A",
+  "#0D9488",
+  "#0891B2",
+  "#475569",
+] as const;
+export const DEFAULT_ACCENT = ACCENTS[0];
+
+export function customTheme(accent: string): ThemeDef {
+  const base = THEMES[0] as ThemeDef;
+  const lit = shade(accent, 0.3);
+  return {
+    id: CUSTOM_THEME,
+    name: "",
+    light: { ...base.light, accent, accentText: inkOn(accent) },
+    dark: { ...base.dark, accent: lit, accentText: inkOn(lit) },
+  };
+}
+
+export const THEME_IDS = [...THEMES.map((x) => x.id), CUSTOM_THEME];
 export const DEFAULT_THEME = "graphite";
 
 export const SCHEMES = ["system", "light", "dark"] as const;

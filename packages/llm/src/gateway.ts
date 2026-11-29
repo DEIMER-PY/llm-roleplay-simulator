@@ -27,7 +27,7 @@ export function createGatewayLlm(opts: GatewayOptions): LlmPort {
   const now = opts.now ?? (() => performance.now());
 
   return {
-    streamText({ model, messages, signal }): LlmStream {
+    streamText({ model, messages, signal, maxOutputTokens }): LlmStream {
       const started = now();
       let firstChunkAt: number | undefined;
       let resolveMetrics: (m: CallMetrics) => void = () => {};
@@ -42,6 +42,7 @@ export function createGatewayLlm(opts: GatewayOptions): LlmPort {
         model: provider.chatModel(model.id),
         system: systemOf(messages),
         messages: conversationOf(messages),
+        maxOutputTokens,
         maxRetries: opts.maxRetries ?? 1,
         abortSignal: signal as AbortSignal | undefined,
         onError: () => {}, // errors are surfaced through textStream instead of logged

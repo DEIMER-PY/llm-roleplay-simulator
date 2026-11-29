@@ -3,15 +3,26 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Circle, Defs, RadialGradient, Stop } from "react-native-svg";
 import type { UiCopy } from "../i18n/ui.ts";
 import { font, radius, space, type Theme, type, useAppearance } from "../ui/theme.ts";
-import { type Palette, SCHEMES, type Scheme, THEMES, type ThemeDef } from "../ui/themes.ts";
+import {
+  ACCENTS,
+  CUSTOM_THEME,
+  customTheme,
+  type Palette,
+  SCHEMES,
+  type Scheme,
+  THEMES,
+  type ThemeDef,
+} from "../ui/themes.ts";
 import { useSvgId } from "../ui/useSvgId.ts";
 
 /** Settings > Appearance: light/dark/system, and the colour theme with both variants. */
 export function AppearancePanel({ t }: { t: UiCopy }) {
-  const { theme, themeId, scheme, resolved, setScheme, setThemeId } = useAppearance();
+  const { theme, themeId, scheme, resolved, accent, setScheme, setThemeId, setAccent } =
+    useAppearance();
   const s = styles(theme);
   const a = t.appearance;
-  const current = THEMES.find((x) => x.id === themeId) ?? (THEMES[0] as ThemeDef);
+  const choices: ThemeDef[] = [...THEMES, { ...customTheme(accent), name: a.custom }];
+  const current = choices.find((x) => x.id === themeId) ?? (THEMES[0] as ThemeDef);
 
   return (
     <View style={s.wrap}>
@@ -40,7 +51,7 @@ export function AppearancePanel({ t }: { t: UiCopy }) {
       <Text style={s.label}>{a.themes}</Text>
       <Text style={s.hint}>{a.themesHint}</Text>
       <View style={s.grid} accessibilityRole="radiogroup" accessibilityLabel={a.themes}>
-        {THEMES.map((def) => {
+        {choices.map((def) => {
           const on = def.id === themeId;
           return (
             <Pressable
@@ -63,6 +74,28 @@ export function AppearancePanel({ t }: { t: UiCopy }) {
               <View style={s.themeName}>
                 <Text style={s.cardName}>{def.name}</Text>
                 {on ? <Ionicons name="checkmark-circle" size={18} color={theme.accent} /> : null}
+              </View>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      <Text style={s.label}>{a.accent}</Text>
+      <Text style={s.hint}>{a.accentHint}</Text>
+      <View style={s.swatches} accessibilityRole="radiogroup" accessibilityLabel={a.accent}>
+        {ACCENTS.map((hex) => {
+          const on = themeId === CUSTOM_THEME && accent === hex;
+          return (
+            <Pressable
+              key={hex}
+              onPress={() => setAccent(hex)}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: on }}
+              accessibilityLabel={hex}
+              style={[s.swatchRing, on && { borderColor: theme.text }]}
+            >
+              <View style={[s.swatch, { backgroundColor: hex }]}>
+                {on ? <Ionicons name="checkmark" size={18} color="#FFFFFF" /> : null}
               </View>
             </Pressable>
           );
@@ -190,6 +223,20 @@ const styles = (theme: Theme) =>
       textAlign: "center",
     },
     orbs: { flexDirection: "row", justifyContent: "center", gap: space.sm },
+    swatches: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
+    swatchRing: {
+      padding: 3,
+      borderRadius: radius.pill,
+      borderWidth: 2,
+      borderColor: "transparent",
+    },
+    swatch: {
+      width: 36,
+      height: 36,
+      borderRadius: radius.pill,
+      alignItems: "center",
+      justifyContent: "center",
+    },
     themeName: {
       flexDirection: "row",
       alignItems: "center",

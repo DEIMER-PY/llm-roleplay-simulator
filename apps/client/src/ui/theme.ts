@@ -2,6 +2,10 @@ import { createContext, createElement, type ReactNode, useContext, useMemo, useS
 import { useColorScheme } from "react-native";
 import { readPref, writePref } from "./prefs.ts";
 import {
+  ACCENTS,
+  CUSTOM_THEME,
+  customTheme,
+  DEFAULT_ACCENT,
   DEFAULT_THEME,
   type Palette,
   SCHEMES,
@@ -58,12 +62,16 @@ interface Appearance {
   scheme: Scheme;
   /** The scheme actually shown (system resolved). */
   resolved: "light" | "dark";
+  /** Accent of the custom theme (kept even while another theme is chosen). */
+  accent: string;
   setThemeId: (id: string) => void;
   setScheme: (scheme: Scheme) => void;
+  setAccent: (hex: string) => void;
 }
 
 const THEME_KEY = "sim.theme";
 const SCHEME_KEY = "sim.scheme";
+const ACCENT_KEY = "sim.accent";
 
 const AppearanceContext = createContext<Appearance | null>(null);
 
@@ -72,14 +80,25 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const system = useColorScheme();
   const [themeId, setId] = useState(() => readPref(THEME_KEY, THEME_IDS, DEFAULT_THEME));
   const [scheme, setSch] = useState<Scheme>(() => readPref(SCHEME_KEY, SCHEMES, "system"));
+  const [accent, setAcc] = useState<string>(() => readPref(ACCENT_KEY, ACCENTS, DEFAULT_ACCENT));
   const value = useMemo<Appearance>(() => {
-    const def = THEMES.find((x) => x.id === themeId) ?? (THEMES[0] as ThemeDef);
+    const def =
+      themeId === CUSTOM_THEME
+        ? customTheme(accent)
+        : (THEMES.find((x) => x.id === themeId) ?? (THEMES[0] as ThemeDef));
     const resolved = scheme === "system" ? (system === "light" ? "light" : "dark") : scheme;
     return {
       theme: def[resolved],
       themeId,
       scheme,
       resolved,
+      accent,
+      setAccent: (hex) => {
+        setAcc(hex);
+        writePref(ACCENT_KEY, hex);
+        setId(CUSTOM_THEME);
+        writePref(THEME_KEY, CUSTOM_THEME);
+      },
       setThemeId: (id) => {
         setId(id);
         writePref(THEME_KEY, id);
@@ -89,7 +108,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
         writePref(SCHEME_KEY, next);
       },
     };
-  }, [themeId, scheme, system]);
+  }, [themeId, scheme, system, accent]);
   return createElement(AppearanceContext.Provider, { value }, children);
 }
 

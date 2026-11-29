@@ -12,6 +12,8 @@ export const VoiceSchema = z.object({
   locale: z.string().min(2),
   pitch: z.number().min(0.5).max(2).default(1),
   rate: z.number().min(0.5).max(2).default(1),
+  /** Picks a matching system voice; the platform's default when absent or unavailable. */
+  gender: z.enum(["female", "male"]).optional(),
 });
 export type Voice = z.infer<typeof VoiceSchema>;
 

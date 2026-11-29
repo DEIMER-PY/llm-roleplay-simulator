@@ -23,6 +23,8 @@ export interface LlmPort {
     model: ModelRef;
     messages: ChatMessage[];
     signal?: AbortSignalLike;
+    /** Hard cap on generated tokens (see OUTPUT_TOKENS). */
+    maxOutputTokens?: number;
   }): LlmStream;
 }
 

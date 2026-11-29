@@ -23,6 +23,12 @@ describe("composePrompt", () => {
     expect(idx.every((i) => i >= 0)).toBe(true);
     expect([...idx].sort((a, b) => a - b)).toEqual(idx);
   });
+  it("anchors the models to today's date and asks for current, sourced facts", () => {
+    const c = compose({ today: "29 de noviembre de 2026" })[0]?.content ?? "";
+    expect(c).toContain("Fecha de hoy: 29 de noviembre de 2026.");
+    expect(c).toContain(COPY.es.rigor);
+    expect(compose()[0]?.content).not.toContain(COPY.es.rigor);
+  });
   it("switches language", () => {
     const c = compose({ language: "en" })[0]?.content ?? "";
     expect(c).toContain("Respond exclusively in English.");
@@ -50,5 +56,14 @@ describe("composePrompt", () => {
       })[0]?.content ?? "";
     expect(c).toContain("Pablo");
     expect(c).toContain(COPY.es.intents.interrupt);
+  });
+});
+
+describe("longDate", () => {
+  it("formats the date the models are told", async () => {
+    const { longDate } = await import("../../src/llm/budgets.ts");
+    const noon = new Date(2026, 10, 29, 12).getTime();
+    expect(longDate(noon, "es")).toBe("29 de noviembre de 2026");
+    expect(longDate(noon, "en")).toBe("November 29, 2026");
   });
 });

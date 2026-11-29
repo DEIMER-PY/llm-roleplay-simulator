@@ -7,6 +7,12 @@ export { LlmDirector, parseDirectorReply } from "./director/llm-director.ts";
 export { type DirectorOutcome, ResilientDirector } from "./director/resilient.ts";
 export { enforceTurnRules } from "./director/turn-rules.ts";
 export { FloorBusyError, NotUsersTurnError } from "./errors.ts";
+export {
+  HISTORY_TURNS,
+  longDate,
+  OUTPUT_TOKENS,
+  turnBudget,
+} from "./llm/budgets.ts";
 export { collectText } from "./llm/collect.ts";
 export type {
   AbortSignalLike,

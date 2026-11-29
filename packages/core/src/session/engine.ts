@@ -14,6 +14,7 @@ import {
 } from "@sim/contracts";
 import type { DirectorOutcome, ResilientDirector } from "../director/resilient.ts";
 import { NotUsersTurnError } from "../errors.ts";
+import { longDate, OUTPUT_TOKENS, turnBudget } from "../llm/budgets.ts";
 import {
   type AbortControllerLike,
   type AbortSignalLike,
@@ -329,6 +330,10 @@ export class SessionEngine {
     }
   }
 
+  private today(): string {
+    return longDate(this.deps.clock.now(), this.deps.language);
+  }
+
   private async writeReport(): Promise<void> {
     const { scenario, language, llm, reporter } = this.deps;
     if (!reporter) return;
@@ -341,7 +346,9 @@ export class SessionEngine {
             language,
             transcript: this.turns,
             topic: this.topicText,
+            today: this.today(),
           }),
+          maxOutputTokens: OUTPUT_TOKENS.report,
         }),
       (text) => this.emit({ type: "report.delta", text }),
     );
@@ -367,6 +374,7 @@ export class SessionEngine {
       reaction: this.reaction,
       memory: this.deps.memory,
       modelLabel: revealModel ? modelLabel?.(persona.model) : undefined,
+      today: this.today(),
     });
     this.reaction = undefined;
     const parser = new MoodParser();
@@ -383,7 +391,13 @@ export class SessionEngine {
       flush: () => parser.flush(),
     };
     const result = await this.pump(
-      () => llm.streamText({ model: persona.model, messages, signal }),
+      () =>
+        llm.streamText({
+          model: persona.model,
+          messages,
+          signal,
+          maxOutputTokens: turnBudget(persona),
+        }),
       (text) => this.emit({ type: "turn.delta", turnId, text }),
       sink,
       signal,

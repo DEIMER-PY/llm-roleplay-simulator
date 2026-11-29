@@ -2,7 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useEffect, useRef } from "react";
 import { Animated, Easing, StyleSheet, Text, View } from "react-native";
 import { Avatar } from "../avatar/Avatar.tsx";
-import { inkOn } from "../avatar/traits.ts";
+import { inkOn } from "../ui/color.ts";
 import { font, radius, studio, type } from "../ui/theme.ts";
 import { useReducedMotion } from "../ui/useReducedMotion.ts";
 import type { SeatView } from "./seats.ts";

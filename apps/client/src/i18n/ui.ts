@@ -87,6 +87,10 @@ export const UI = {
       themes: "Temas",
       themesHint:
         "Cada tema tiene versión clara y oscura. La llamada siempre es oscura, como en una videollamada.",
+      custom: "Personalizado",
+      accent: "Tu color",
+      accentHint:
+        "Elige un color de acento y el tema Personalizado lo usará en botones, enlaces y selecciones.",
     },
     memory: {
       title: "Memoria del equipo",
@@ -247,6 +251,10 @@ export const UI = {
       themes: "Themes",
       themesHint:
         "Every theme has a light and a dark version. The call is always dark, like a video call.",
+      custom: "Custom",
+      accent: "Your colour",
+      accentHint:
+        "Pick an accent colour and the Custom theme uses it for buttons, links and selections.",
     },
     memory: {
       title: "Team memory",

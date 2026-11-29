@@ -1,7 +1,8 @@
 import { MOODS } from "@sim/contracts";
 import { describe, expect, it } from "vitest";
 import { expressionFor, fromVector, toVector } from "../src/avatar/expressions.ts";
-import { avatarTraits, SKIN_TONES, shade } from "../src/avatar/traits.ts";
+import { avatarTraits, SKIN_TONES } from "../src/avatar/traits.ts";
+import { inkOn, shade } from "../src/ui/color.ts";
 
 describe("avatarTraits", () => {
   it("is stable for an id and differs between ids", () => {
@@ -52,5 +53,14 @@ describe("expressionFor", () => {
   it("round-trips through the tween vector", () => {
     for (const mood of MOODS)
       expect(fromVector(toVector(expressionFor(mood)))).toEqual(expressionFor(mood));
+  });
+});
+
+describe("inkOn", () => {
+  it("picks black text on light colours and white on dark ones", () => {
+    expect(inkOn("#FAFAFA")).toBe("#09090B");
+    expect(inkOn("#FDE047")).toBe("#09090B");
+    expect(inkOn("#09090B")).toBe("#FFFFFF");
+    expect(inkOn("#2563EB")).toBe("#FFFFFF");
   });
 });

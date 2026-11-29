@@ -2,9 +2,10 @@ import type { Mood } from "@sim/contracts";
 import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, Image, Text, View } from "react-native";
 import Svg, { Circle, ClipPath, Defs, Ellipse, G, Line, Path, Rect } from "react-native-svg";
+import { shade } from "../ui/color.ts";
 import { useSvgId } from "../ui/useSvgId.ts";
 import { expressionFor, fromVector, toVector } from "./expressions.ts";
-import { type AvatarTraits, SKIN_TONES, shade } from "./traits.ts";
+import { type AvatarTraits, SKIN_TONES } from "./traits.ts";
 import { useTween } from "./useTween.ts";
 
 interface Props {
@@ -17,6 +18,9 @@ interface Props {
   size: number;
   reduced: boolean;
 }
+
+/** Portrait photos are 128 px; a little upscaling still reads sharp, more does not. */
+const PHOTO_MAX = 168;
 
 const LIPS = "#5A1F24";
 const PUPIL = "#1B1B1F";
@@ -42,39 +46,29 @@ export function Avatar(props: Props) {
   return <Photo {...props} uri={photo} onError={() => setFailed(true)} />;
 }
 
-function Photo({
-  uri,
-  onError,
-  mood,
-  speaking,
-  size,
-  reduced,
-}: Props & { uri: string; onError: () => void }) {
-  const flap = useFlap(speaking && mood !== "thinking", reduced);
+function Photo({ uri, onError, mood, size }: Props & { uri: string; onError: () => void }) {
   const emoji = MOOD_EMOJI[mood];
-  const badge = Math.min(34, Math.max(16, Math.round(size * 0.3)));
+  // Never drawn past its source resolution, so a big tile shows a sharp portrait in the
+  // middle instead of a blurry blow-up; no scale animation either, which resamples it.
+  const shown = Math.min(size, PHOTO_MAX);
+  const badge = Math.min(34, Math.max(16, Math.round(shown * 0.3)));
   return (
     <View
-      style={{ width: size, height: size }}
+      style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}
       importantForAccessibility="no-hide-descendants"
       accessibilityElementsHidden
     >
       <Image
         source={{ uri }}
         onError={onError}
-        style={{
-          width: size,
-          height: size,
-          borderRadius: size / 2,
-          transform: [{ scale: 1 + flap * 0.025 }],
-        }}
+        style={{ width: shown, height: shown, borderRadius: shown / 2 }}
       />
-      {emoji && size >= 32 ? (
+      {emoji && shown >= 32 ? (
         <View
           style={{
             position: "absolute",
-            right: -2,
-            bottom: -2,
+            right: (size - shown) / 2 - 2,
+            bottom: (size - shown) / 2 - 2,
             width: badge,
             height: badge,
             borderRadius: badge / 2,

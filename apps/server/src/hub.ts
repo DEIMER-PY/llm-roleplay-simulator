@@ -19,6 +19,7 @@ import {
   type IdFactory,
   type LlmPort,
   NotUsersTurnError,
+  OUTPUT_TOKENS,
   parseMemoryNotes,
   ResilientDirector,
   type Round,
@@ -380,6 +381,7 @@ export class SessionHub {
       this.deps.llm.streamText({
         model,
         messages: composeMemoryPrompt({ scenario, language, transcript, known }),
+        maxOutputTokens: OUTPUT_TOKENS.memory,
       }),
     )
       .then((reply) => {

@@ -62,8 +62,9 @@ export function composeReportPrompt(input: {
   language: Language;
   transcript: readonly Turn[];
   topic?: string;
+  today?: string;
 }): ChatMessage[] {
-  const { scenario, language, transcript, topic } = input;
+  const { scenario, language, transcript, topic, today } = input;
   const copy = REPORT_COPY[language];
   const parts = [
     copy.tasks[scenario.report],
@@ -73,7 +74,16 @@ export function composeReportPrompt(input: {
   ];
   if (scenario.report === "benchmark") parts.push(metricsTable(scenario, language, transcript));
   return [
-    { role: "system", content: `${copy.system}\n\n${COPY[language].language}` },
+    {
+      role: "system",
+      content: [
+        copy.system,
+        today && `${COPY[language].today}: ${today}. ${COPY[language].rigor}`,
+        COPY[language].language,
+      ]
+        .filter(Boolean)
+        .join("\n\n"),
+    },
     { role: "user", content: parts.join("\n\n") },
   ];
 }

@@ -9,6 +9,7 @@ import {
   type Turn,
   type TurnIntent,
 } from "@sim/contracts";
+import { HISTORY_TURNS } from "../llm/budgets.ts";
 import type { ChatMessage } from "../ports.ts";
 import { heardText, speakerName } from "./transcript.ts";
 
@@ -32,6 +33,8 @@ interface Copy {
   reacted: string;
   intents: Record<TurnIntent, string>;
   addressing: string;
+  today: string;
+  rigor: string;
 }
 
 /** The only place where fixed prompt wording lives. */
@@ -71,6 +74,9 @@ export const COPY: Record<Language, Copy> = {
         "Preséntate al equipo: tu nombre, el modelo con el que funcionas, tus fortalezas y el rol que te gustaría asumir (puedes proponer otro distinto al tuyo si encaja mejor).",
     },
     addressing: "Dirígete a",
+    today: "Fecha de hoy",
+    rigor:
+      "Rigor: no inventes cifras, estudios, versiones, benchmarks ni fuentes. Si citas datos o documentación, usa solo lo que sepas con certeza, di de qué año es y prefiere documentación oficial y lo más reciente posible respecto a la fecha de hoy. Si lo que sabes puede estar desactualizado, dilo en una frase en vez de presentarlo como actual.",
   },
   en: {
     rules:
@@ -107,6 +113,9 @@ export const COPY: Record<Language, Copy> = {
         "Introduce yourself to the team: your name, the model you run on, your strengths and the role you would like to take on (you may propose a different one if it fits better).",
     },
     addressing: "Address",
+    today: "Today's date",
+    rigor:
+      "Rigor: never invent figures, studies, versions, benchmarks or sources. When you cite data or documentation, use only what you know for sure, say which year it is from and prefer official documentation that is as recent as possible relative to today's date. If what you know may be outdated, say so in one sentence instead of presenting it as current.",
   },
 };
 
@@ -123,6 +132,8 @@ export interface ComposePromptInput {
   reaction?: Reaction;
   /** What the team remembers from previous meetings of this scenario. */
   memory?: readonly string[];
+  /** Today's date as the models should read it (see longDate). */
+  today?: string;
   /** The concrete model behind this persona, when it may say it (introductions, benchmarks). */
   modelLabel?: string;
 }
@@ -134,11 +145,12 @@ export function composePrompt(input: ComposePromptInput): ChatMessage[] {
     language,
     decision,
     transcript,
-    maxTranscriptTurns = 20,
+    maxTranscriptTurns = HISTORY_TURNS,
     topic,
     reaction,
     memory = [],
     modelLabel,
+    today,
   } = input;
   const copy = COPY[language];
   const nameOf = (s: Speaker) => speakerName(scenario, language, s);
@@ -165,6 +177,7 @@ export function composePrompt(input: ComposePromptInput): ChatMessage[] {
   const system = [
     `${copy.rules} ${copy.liveRules}`,
     `${copy.scenario}: ${scenario.title[language]}\n${scenario.premise[language]}`,
+    today && `${copy.today}: ${today}. ${copy.rigor}`,
     topic && `${copy.topic}: ${topic}`,
     memory.length > 0 && `${copy.memory}:\n${memory.map((m) => `- ${m}`).join("\n")}`,
     personaLines.join("\n"),
