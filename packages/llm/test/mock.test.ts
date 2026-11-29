@@ -105,6 +105,27 @@ describe("createMockLlm live features", () => {
     expect(text).toContain("IA en salud");
   });
 
+  it("never repeats a line already said in the conversation", async () => {
+    const llm = createMockLlm({ delayMs: 0 });
+    const history: { role: "user" | "assistant"; content: string }[] = [];
+    for (let i = 0; i < 4; i++) {
+      const text = (
+        await drain(
+          llm.streamText({
+            model,
+            messages: [{ role: "system", content: "Tema de hoy: Pagos" }, ...history],
+          }),
+        )
+      )
+        .join("")
+        .replace(/^\[\[mood:\w+\]\] /, "");
+      expect(history.map((h) => h.content.replace(/^\w+: /, ""))).not.toContain(text);
+      history.push({ role: "user", content: `P${i}: ${text}` });
+    }
+    // only the first speaker opens the agenda
+    expect(history.filter((h) => h.content.includes("Pagos"))).toHaveLength(1);
+  });
+
   it("stops streaming once aborted", async () => {
     const controller = new AbortController();
     const stream = createMockLlm({ delayMs: 1 }).streamText({

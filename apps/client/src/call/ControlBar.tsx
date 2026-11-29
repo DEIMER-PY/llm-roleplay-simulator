@@ -17,27 +17,17 @@ export interface Control {
 interface Props {
   controls: Control[];
   end?: { label: string; onPress: () => void };
-  /** Left side: live tally and elapsed time. */
-  status: { live: boolean; label: string; elapsed: string };
+  /** Floating tray above the bar (reaction picker). */
+  tray?: React.ReactNode;
   compact?: boolean;
 }
 
 /** Call controls in the style of a meeting app: toggles in the middle, hang-up on the right. */
-export function ControlBar({ controls, end, status, compact = false }: Props) {
+export function ControlBar({ controls, end, tray, compact = false }: Props) {
   return (
     <View style={[styles.bar, compact && styles.barCompact]}>
-      {!compact ? (
-        <View style={styles.status}>
-          <View
-            style={[
-              styles.tally,
-              { backgroundColor: status.live ? studio.hangUp : studio.seatMuted },
-            ]}
-          />
-          <Text style={styles.statusText}>{status.label}</Text>
-          <Text style={styles.elapsed}>{status.elapsed}</Text>
-        </View>
-      ) : null}
+      {tray ? <View style={styles.tray}>{tray}</View> : null}
+      {!compact ? <View style={styles.spacer} /> : null}
 
       <View style={[styles.center, compact && styles.centerCompact]}>
         {controls.map((c) => (
@@ -92,14 +82,14 @@ const styles = StyleSheet.create({
     backgroundColor: studio.ink,
   },
   barCompact: { paddingHorizontal: space.md, paddingVertical: space.sm },
-  status: { flex: 1, flexDirection: "row", alignItems: "center", gap: space.sm },
-  tally: { width: 10, height: 10, borderRadius: 5 },
-  statusText: { color: studio.seatText, fontFamily: font.bodyBold, fontSize: type.sm },
-  elapsed: {
-    color: studio.seatMuted,
-    fontFamily: font.body,
-    fontSize: type.sm,
-    fontVariant: ["tabular-nums"],
+  spacer: { flex: 1 },
+  tray: {
+    position: "absolute",
+    bottom: "100%",
+    left: 0,
+    right: 0,
+    alignItems: "center",
+    zIndex: 2,
   },
   center: { flexDirection: "row", gap: space.sm, justifyContent: "center", flexShrink: 1 },
   control: {

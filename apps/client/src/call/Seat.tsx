@@ -1,6 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useEffect, useRef } from "react";
 import { Animated, Easing, StyleSheet, Text, View } from "react-native";
+import { Avatar } from "../avatar/Avatar.tsx";
 import { font, radius, studio, type } from "../ui/theme.ts";
 import { useReducedMotion } from "../ui/useReducedMotion.ts";
 import type { SeatView } from "./seats.ts";
@@ -11,8 +12,34 @@ interface Props {
 }
 
 /**
- * One participant at the table: an initial badge in the persona's color, an amber
- * "on air" ring and halo while they hold the floor, and a name plate with live level bars.
+ * A participant's face: the persona's animated avatar (mood, gaze, talking mouth), or an
+ * initial badge for the user. The mouth only moves once words arrive, not while thinking.
+ */
+export function Face({ seat, size, reduced }: { seat: SeatView; size: number; reduced: boolean }) {
+  if (seat.avatar) {
+    return (
+      <Avatar
+        traits={seat.avatar}
+        mood={seat.mood}
+        speaking={seat.speaking && seat.mood !== "thinking"}
+        lookX={seat.lookX}
+        size={size}
+        reduced={reduced}
+      />
+    );
+  }
+  return (
+    <View style={[styles.badge, { width: size, height: size, backgroundColor: seat.color }]}>
+      <Text style={[styles.initial, { fontSize: size * 0.42 }]}>
+        {seat.name.slice(0, 1).toUpperCase()}
+      </Text>
+    </View>
+  );
+}
+
+/**
+ * One participant at the table: their face, an amber "on air" ring and halo while they
+ * hold the floor, and a name plate with live level bars.
  */
 export function Seat({ seat, size }: Props) {
   const reduced = useReducedMotion();
@@ -36,8 +63,6 @@ export function Seat({ seat, size }: Props) {
   }, [seat.speaking, reduced, halo]);
 
   const ring = seat.speaking ? studio.onAir : seat.addressed ? studio.seatText : "transparent";
-  const status = seat.speaking ? "speaking" : seat.addressed ? "addressed" : "listening";
-
   return (
     <View
       style={[styles.wrap, { width: size * 2.1 }]}
@@ -85,21 +110,7 @@ export function Seat({ seat, size }: Props) {
             },
           ]}
         >
-          <View
-            style={[
-              styles.badge,
-              {
-                width: size,
-                height: size,
-                backgroundColor: seat.color,
-                opacity: status === "listening" ? 0.82 : 1,
-              },
-            ]}
-          >
-            <Text style={[styles.initial, { fontSize: size * 0.42 }]}>
-              {seat.name.slice(0, 1).toUpperCase()}
-            </Text>
-          </View>
+          <Face seat={seat} size={size} reduced={reduced} />
         </View>
         {seat.handRaised ? (
           <View style={styles.hand} accessibilityLabel="✋">
@@ -109,7 +120,7 @@ export function Seat({ seat, size }: Props) {
       </View>
 
       <View style={[styles.plate, seat.speaking && styles.plateOnAir]}>
-        {seat.speaking ? <LevelBars active={!reduced} /> : null}
+        {seat.speaking && seat.mood !== "thinking" ? <LevelBars active={!reduced} /> : null}
         <Text style={[styles.name, seat.speaking && { color: studio.ink }]} numberOfLines={1}>
           {seat.name}
         </Text>
@@ -122,7 +133,7 @@ export function Seat({ seat, size }: Props) {
 }
 
 /** Three bars bouncing out of phase, like a voice level meter. */
-function LevelBars({ active }: { active: boolean }) {
+export function LevelBars({ active }: { active: boolean }) {
   const bars = useRef([0, 1, 2].map(() => new Animated.Value(0.4))).current;
   useEffect(() => {
     if (!active) return;

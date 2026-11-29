@@ -2,6 +2,7 @@ import {
   type CallMetrics,
   type DirectorDecision,
   type Mood,
+  type Reaction,
   type SessionEvent,
   type Speaker,
   type TurnIntent,
@@ -38,7 +39,15 @@ export interface RoomState {
   decision: DirectorDecision | null;
   /** Today's agenda, when the user set one. */
   topic?: string;
+  /** Every agenda change and the turn index it happened before (thread separators). */
+  agenda: { topic: string; atTurn: number }[];
+  /** The persona the director picked, until its first words arrive. */
+  thinking: Speaker | null;
+  /** Latest reactions, newest last; `id` is the event seq so each floats once. */
+  reactions: { id: number; reaction: Reaction }[];
 }
+
+const MAX_REACTIONS = 6;
 
 export const initialRoom: RoomState = {
   lastSeq: 0,
@@ -48,6 +57,9 @@ export const initialRoom: RoomState = {
   handRaised: false,
   report: { text: "", state: "none" },
   decision: null,
+  agenda: [],
+  thinking: null,
+  reactions: [],
 };
 
 /** Pure projection of the server's event log into what the room screen renders. */
@@ -56,8 +68,13 @@ export function reduceRoom(state: RoomState, event: SessionEvent): RoomState {
   const s = { ...state, lastSeq: event.seq };
   switch (event.type) {
     case "director.decided": {
-      const next = { ...s, decision: event.decision };
-      return event.decision.nextSpeaker === USER ? { ...next, status: "awaiting_user" } : next;
+      const user = event.decision.nextSpeaker === USER;
+      const next = {
+        ...s,
+        decision: event.decision,
+        thinking: user ? null : event.decision.nextSpeaker,
+      };
+      return user ? { ...next, status: "awaiting_user" } : next;
     }
     case "turn.started":
       return {
@@ -77,11 +94,16 @@ export function reduceRoom(state: RoomState, event: SessionEvent): RoomState {
         ],
       };
     case "turn.delta":
-      return { ...s, turns: patch(s.turns, event.turnId, (t) => ({ text: t.text + event.text })) };
+      return {
+        ...s,
+        thinking: null,
+        turns: patch(s.turns, event.turnId, (t) => ({ text: t.text + event.text })),
+      };
     case "turn.ended":
       return {
         ...s,
         speaking: null,
+        thinking: null,
         turns: patch(s.turns, event.turnId, () =>
           event.error
             ? { state: "error", error: event.error, metrics: event.metrics }
@@ -93,9 +115,18 @@ export function reduceRoom(state: RoomState, event: SessionEvent): RoomState {
     case "turn.interrupted":
       return { ...s, turns: patch(s.turns, event.turnId, () => ({ interrupted: true })) };
     case "topic.changed":
-      return { ...s, topic: event.topic };
+      return {
+        ...s,
+        topic: event.topic,
+        agenda: [...s.agenda, { topic: event.topic, atTurn: s.turns.length }],
+      };
     case "user.reacted":
-      return s;
+      return {
+        ...s,
+        reactions: [...s.reactions, { id: event.seq, reaction: event.reaction }].slice(
+          -MAX_REACTIONS,
+        ),
+      };
     case "hand.raised":
       return { ...s, handRaised: true };
     case "user.spoke":
@@ -120,7 +151,7 @@ export function reduceRoom(state: RoomState, event: SessionEvent): RoomState {
           : { text: s.report.text, state: "done" },
       };
     case "session.ended":
-      return { ...s, status: "ended", speaking: null };
+      return { ...s, status: "ended", speaking: null, thinking: null };
   }
 }
 

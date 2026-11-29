@@ -1,11 +1,21 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import type { ScenarioDefinition } from "@sim/contracts";
+import { type ScenarioDefinition, TOPIC_MAX } from "@sim/contracts";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "../api/client.ts";
 import { useScenarios } from "../api/useScenarios.ts";
+import { Avatar } from "../avatar/Avatar.tsx";
+import { avatarTraits } from "../avatar/traits.ts";
 import { Stage } from "../call/Stage.tsx";
 import { buildSeats } from "../call/seats.ts";
 import { initialRoom } from "../room/reducer.ts";
@@ -26,6 +36,7 @@ export default function Lobby() {
   const [selectedId, setSelectedId] = useState<string | null>(params.channel ?? null);
   const [joining, setJoining] = useState(false);
   const [joinError, setJoinError] = useState<string | null>(null);
+  const [topic, setTopic] = useState("");
 
   const compact = bp === "compact";
   const selected =
@@ -35,7 +46,11 @@ export default function Lobby() {
     setJoining(true);
     setJoinError(null);
     try {
-      const { sessionId } = await api.session.create.mutate({ scenarioId: scenario.id, language });
+      const { sessionId } = await api.session.create.mutate({
+        scenarioId: scenario.id,
+        language,
+        topic: topic.trim() || undefined,
+      });
       router.push({
         pathname: "/session/[id]",
         params: { id: sessionId, scenario: scenario.id, lang: language },
@@ -69,13 +84,19 @@ export default function Lobby() {
     <Sidebar
       scenarios={scenarios}
       activeId={selected?.id}
-      onSelect={(x) => setSelectedId(x.id)}
+      onSelect={(x) => {
+        setSelectedId(x.id);
+        setJoinError(null);
+      }}
       language={language}
       onLanguage={setLanguage}
       t={t}
       full={compact}
     />
   );
+
+  const needsTopic = !!selected?.topicRequired && !topic.trim();
+  const canJoin = !joining && !needsTopic;
 
   if (compact && !selected) {
     return <View style={[s.page, { paddingTop: insets.top }]}>{sidebar}</View>;
@@ -116,12 +137,36 @@ export default function Lobby() {
             />
           </View>
 
+          <View style={s.agenda}>
+            <Text style={s.agendaLabel} nativeID="agenda-label">
+              {t.agendaLobby}
+            </Text>
+            <TextInput
+              value={topic}
+              onChangeText={setTopic}
+              maxLength={TOPIC_MAX}
+              placeholder={t.agendaPlaceholder}
+              placeholderTextColor={theme.muted}
+              style={s.agendaInput}
+              accessibilityLabelledBy="agenda-label"
+              onSubmitEditing={() => canJoin && join(selected)}
+            />
+            <Text style={[s.agendaHint, needsTopic && { color: theme.accent }]}>
+              {selected.topicRequired ? t.agendaRequired : t.agendaOptional}
+            </Text>
+          </View>
+
           <View style={s.joinRow}>
             <Pressable
               onPress={() => join(selected)}
-              disabled={joining}
+              disabled={!canJoin}
               accessibilityRole="button"
-              style={({ pressed }) => [s.join, (pressed || joining) && { opacity: 0.85 }]}
+              accessibilityState={{ disabled: !canJoin }}
+              style={({ pressed }) => [
+                s.join,
+                (pressed || joining) && { opacity: 0.85 },
+                needsTopic && s.joinOff,
+              ]}
             >
               <Ionicons name="videocam" size={20} color={theme.accentText} />
               <Text style={s.joinText}>{joining ? t.joining : t.join}</Text>
@@ -134,7 +179,14 @@ export default function Lobby() {
             {selected.cast.map((p) => (
               <View key={p.id} style={s.person}>
                 <View style={[s.avatar, { backgroundColor: p.color }]}>
-                  <Text style={s.avatarText}>{p.name.slice(0, 1)}</Text>
+                  <Avatar
+                    traits={avatarTraits(p)}
+                    mood="neutral"
+                    speaking={false}
+                    lookX={0}
+                    size={44}
+                    reduced
+                  />
                 </View>
                 <View style={s.personText}>
                   <Text style={s.personName}>{p.name}</Text>
@@ -244,13 +296,26 @@ const styles = (theme: Theme) =>
       borderColor: theme.border,
     },
     avatar: {
-      width: 40,
-      height: 40,
-      borderRadius: radius.md,
-      alignItems: "center",
-      justifyContent: "center",
+      width: 44,
+      height: 44,
+      borderRadius: radius.pill,
+      overflow: "hidden",
     },
-    avatarText: { color: "#fff", fontFamily: font.display, fontSize: type.lg },
+    agenda: { gap: space.xs, maxWidth: 680 },
+    agendaLabel: { color: theme.text, fontFamily: font.bodyBold, fontSize: type.sm },
+    agendaInput: {
+      height: 46,
+      borderWidth: 1,
+      borderColor: theme.border,
+      borderRadius: radius.md,
+      paddingHorizontal: space.md,
+      color: theme.text,
+      backgroundColor: theme.surface,
+      fontFamily: font.body,
+      fontSize: type.md,
+    },
+    agendaHint: { color: theme.muted, fontFamily: font.body, fontSize: type.xs },
+    joinOff: { opacity: 0.45 },
     personText: { flex: 1, gap: 1 },
     personName: { color: theme.text, fontFamily: font.bodyBold, fontSize: type.md },
     personRole: { color: theme.muted, fontFamily: font.body, fontSize: type.sm },

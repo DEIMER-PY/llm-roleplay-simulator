@@ -78,3 +78,50 @@ describe("buildSeats", () => {
     expect(seats[0]?.caption).toBe("role a");
   });
 });
+
+describe("buildSeats moods and gaze", () => {
+  it("shows each persona's latest mood and a thinking face while it prepares", () => {
+    const seats = buildSeats(
+      scenario("participant"),
+      "es",
+      {
+        ...initialRoom,
+        thinking: "b",
+        turns: [
+          { id: "1", speaker: "a", text: "x", state: "done", mood: "happy" },
+          { id: "2", speaker: "a", text: "y", state: "done", mood: "annoyed" },
+        ],
+      },
+      you,
+    );
+    expect(seats.find((s) => s.id === "a")?.mood).toBe("annoyed");
+    expect(seats.find((s) => s.id === "b")?.mood).toBe("thinking");
+    expect(seats.find((s) => s.id === "c")?.mood).toBe("neutral");
+  });
+
+  it("turns listeners toward the speaker and the speaker toward its addressee", () => {
+    // layout with user: a (-1,0), b (0,-1), c (1,0), user (0,1)
+    const seats = buildSeats(
+      scenario("participant"),
+      "es",
+      {
+        ...initialRoom,
+        speaking: "a",
+        turns: [{ id: "1", speaker: "a", addressing: "c", text: "", state: "streaming" }],
+      },
+      you,
+    );
+    const look = (id: string) => seats.find((s) => s.id === id)?.lookX ?? Number.NaN;
+    expect(look("c")).toBeLessThan(0); // a sits to c's left
+    expect(look("a")).toBeGreaterThan(0); // a looks at c
+    expect(Math.abs(look("b"))).toBeLessThanOrEqual(1);
+  });
+
+  it("gives personas a stable avatar look", () => {
+    const seats = buildSeats(scenario("observer"), "es", initialRoom, you);
+    expect(seats[0]?.avatar).toEqual(
+      buildSeats(scenario("observer"), "es", initialRoom, you)[0]?.avatar,
+    );
+    expect(seats[0]?.avatar?.shirt).toMatch(/^#/);
+  });
+});

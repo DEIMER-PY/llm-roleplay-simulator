@@ -1,5 +1,10 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import type { Language, ScenarioDefinition, ScenarioKind } from "@sim/contracts";
+import {
+  type Language,
+  type ScenarioDefinition,
+  type ScenarioKind,
+  ScenarioKindSchema,
+} from "@sim/contracts";
 import { router } from "expo-router";
 import type { ComponentProps } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -15,7 +20,7 @@ const KIND_ICON: Record<ScenarioKind, ComponentProps<typeof Ionicons>["name"]> =
   benchmark: "speedometer-outline",
 };
 
-const KIND_ORDER: ScenarioKind[] = ["panel", "debate", "immersion", "benchmark"];
+const KIND_ORDER = ScenarioKindSchema.options;
 
 interface Props {
   scenarios: readonly ScenarioDefinition[];

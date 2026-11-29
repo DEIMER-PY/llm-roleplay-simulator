@@ -1,4 +1,3 @@
-import Ionicons from "@expo/vector-icons/Ionicons";
 import { type Language, LanguageSchema, type Speaker, USER } from "@sim/contracts";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useRef, useState } from "react";
@@ -6,21 +5,28 @@ import {
   type FlatList,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   StyleSheet,
   Text,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useScenarios } from "../../api/useScenarios.ts";
+import { avatarTraits } from "../../avatar/traits.ts";
+import { CallHeader } from "../../call/CallHeader.tsx";
 import { Captions } from "../../call/Captions.tsx";
 import { type Control, ControlBar } from "../../call/ControlBar.tsx";
+import { GalleryView } from "../../call/GalleryView.tsx";
+import { ReactionBurst, ReactionPicker } from "../../call/Reactions.tsx";
+import { ShortcutHelp } from "../../call/ShortcutHelp.tsx";
+import { SpeakerView } from "../../call/SpeakerView.tsx";
 import { Stage } from "../../call/Stage.tsx";
 import { buildSeats } from "../../call/seats.ts";
 import { Thread, type Who } from "../../call/Thread.tsx";
+import type { ThreadItem } from "../../call/thread-items.ts";
+import { useShortcuts } from "../../call/useShortcuts.ts";
+import { useCallView } from "../../call/views.ts";
 import { UI } from "../../i18n/ui.ts";
 import { MetricsTable } from "../../room/MetricsTable.tsx";
-import type { RoomTurn } from "../../room/reducer.ts";
 import { useSession } from "../../room/useSession.ts";
 import { Sidebar } from "../../shell/Sidebar.tsx";
 import { useLanguage } from "../../ui/LanguageContext.tsx";
@@ -29,7 +35,13 @@ import { useBreakpoint } from "../../ui/useBreakpoint.ts";
 import { useDictation } from "../../voice/useDictation.ts";
 import { stopSpeaking, useVoiceOut } from "../../voice/useVoiceOut.ts";
 
-/** A running call: the table (stage) with its controls, and the conversation thread. */
+const VIEW_ICON = {
+  table: "ellipse-outline",
+  speaker: "person-outline",
+  gallery: "grid-outline",
+} as const;
+
+/** A running call: the room (table, speaker or gallery view) with its controls, and the thread. */
 export default function CallRoom() {
   const params = useLocalSearchParams<{
     id: string;
@@ -50,45 +62,76 @@ export default function CallRoom() {
   const compact = bp === "compact";
   const { scenarios } = useScenarios();
   const scenario = scenarios?.find((x) => x.id === params.scenario);
-  const { room, connection, actionError, say, raiseHand, end } = useSession(params.id);
+  const session = useSession(params.id);
+  const { room, connection, actionError } = session;
   const [draft, setDraft] = useState("");
   const [voiceOn, setVoiceOn] = useState(!replay);
   const [boardOn, setBoardOn] = useState(true);
-  const list = useRef<FlatList<RoomTurn>>(null);
+  const [view, cycleView] = useCallView();
+  const [editingTopic, setEditingTopic] = useState(false);
+  const [picker, setPicker] = useState(false);
+  const [help, setHelp] = useState(false);
+  const list = useRef<FlatList<ThreadItem>>(null);
+  const live = room.status === "running" || room.status === "awaiting_user";
   const elapsed = useElapsed(room.status !== "ended");
 
   useVoiceOut(voiceOn, room.turns, scenario, language);
-  const dictation = useDictation(language, (text) => {
-    if (room.status === "awaiting_user") void say(text);
-    else setDraft(text);
-  });
 
   const userRole = scenario?.userRole ?? "observer";
+  const canSpeak = userRole !== "observer" && live;
   const myTurn = room.status === "awaiting_user";
-  const live = room.status === "running" || room.status === "awaiting_user";
+  const personaSpeaking = room.speaking !== null && room.speaking !== USER;
+
+  function say(text: string) {
+    if (!canSpeak) return;
+    stopSpeaking();
+    void session.say(text);
+  }
+  const dictation = useDictation(language, say);
 
   const you: Who = { name: t.you, caption: t.seatRole[userRole], color: theme.accent };
   const who = (id: Speaker): Who => {
     if (id === USER) return you;
     const p = scenario?.cast.find((x) => x.id === id);
     return p
-      ? { name: p.name, caption: p.role[language], color: p.color }
+      ? { name: p.name, caption: p.role[language], color: p.color, avatar: avatarTraits(p) }
       : { name: id, caption: "", color: studio.seatMuted };
   };
 
   function send() {
     const text = draft.trim();
-    if (!text || !myTurn) return;
-    stopSpeaking();
+    if (!text) return;
     setDraft("");
-    void say(text);
+    say(text);
   }
 
   function finish() {
     stopSpeaking();
     dictation.stop();
-    void end();
+    void session.end();
   }
+
+  function toggleMic() {
+    stopSpeaking();
+    if (dictation.listening) dictation.stop();
+    else void dictation.start();
+  }
+
+  useShortcuts({
+    m: canSpeak && dictation.available ? { down: toggleMic } : undefined,
+    t: live ? { down: () => setEditingTopic(true) } : undefined,
+    v: { down: cycleView },
+    r: live ? { down: () => setPicker((v) => !v) } : undefined,
+    "?": { down: () => setHelp((v) => !v) },
+    Escape: {
+      down: () => {
+        setPicker(false);
+        setHelp(false);
+        setEditingTopic(false);
+        session.clearError();
+      },
+    },
+  });
 
   // ---- what the table says ----
   const aiTurns = room.turns.filter((x) => x.speaker !== USER).length;
@@ -100,6 +143,7 @@ export default function CallRoom() {
   if (room.status === "ended") tableTitle = t.tableEnded;
   else if (room.status === "reporting") tableTitle = t.tableReporting;
   else if (myTurn) tableTitle = t.tableYourTurn;
+  else if (room.thinking) tableTitle = `${who(room.thinking).name} ${t.thinking}`;
   else if (current?.intent) {
     const target = current.addressing;
     const tail =
@@ -113,17 +157,24 @@ export default function CallRoom() {
 
   // ---- controls ----
   const controls: Control[] = [];
-  if (userRole !== "observer" && dictation.available) {
+  if (canSpeak && dictation.available) {
     controls.push({
       key: "mic",
       icon: dictation.listening ? "mic" : "mic-outline",
       label: dictation.listening ? t.controls.micOn : t.controls.mic,
       on: dictation.listening,
-      disabled: !myTurn,
+      onPress: toggleMic,
+    });
+  }
+  if (userRole === "participant" && live) {
+    controls.push({
+      key: "interrupt",
+      icon: "hand-right-outline",
+      label: t.controls.interrupt,
+      disabled: !personaSpeaking,
       onPress: () => {
         stopSpeaking();
-        if (dictation.listening) dictation.stop();
-        else void dictation.start();
+        void session.interrupt();
       },
     });
   }
@@ -136,8 +187,17 @@ export default function CallRoom() {
       disabled: room.handRaised || myTurn || !live,
       onPress: () => {
         stopSpeaking();
-        void raiseHand();
+        void session.raiseHand();
       },
+    });
+  }
+  if (live) {
+    controls.push({
+      key: "react",
+      icon: "happy-outline",
+      label: t.controls.react,
+      on: picker,
+      onPress: () => setPicker((v) => !v),
     });
   }
   controls.push({
@@ -145,6 +205,12 @@ export default function CallRoom() {
     icon: voiceOn ? "volume-high-outline" : "volume-mute-outline",
     label: voiceOn ? t.controls.voice : t.controls.voiceOff,
     onPress: () => setVoiceOn((v) => !v),
+  });
+  controls.push({
+    key: "view",
+    icon: VIEW_ICON[view],
+    label: t.views[view],
+    onPress: cycleView,
   });
   if (scenario?.kind === "benchmark") {
     controls.push({
@@ -161,59 +227,60 @@ export default function CallRoom() {
       ? t.placeholderObserver
       : myTurn
         ? t.placeholderTurn
-        : userRole === "audience" && !room.handRaised
+        : userRole === "audience"
           ? t.placeholderHand
           : t.placeholderWait;
 
   const header = (
-    <View style={[s.callBar, compact && { paddingTop: insets.top + space.sm }]}>
-      <Pressable
-        onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))}
-        accessibilityRole="button"
-        accessibilityLabel={t.back}
-        style={s.iconButton}
-      >
-        <Ionicons name="chevron-back" size={20} color={studio.seatText} />
-      </Pressable>
-      <View style={s.callTitleBox}>
-        <Text style={s.callChannel}># {params.scenario}</Text>
-        <Text style={s.callTitle} numberOfLines={1}>
-          {scenario?.title[language] ?? "…"}
-        </Text>
-      </View>
-      {compact ? (
-        <View style={s.livePill}>
-          <View style={[s.liveDot, !live && { backgroundColor: studio.seatMuted }]} />
-          <Text style={s.liveText}>
-            {live ? `${t.live} ${elapsed}` : replay ? t.replay : t.ended}
-          </Text>
+    <CallHeader
+      t={t}
+      channel={params.scenario}
+      title={scenario?.title[language] ?? "…"}
+      topic={room.topic}
+      onTopic={live ? (topic) => void session.setTopic(topic) : undefined}
+      editing={editingTopic}
+      onEditing={setEditingTopic}
+      status={live ? "live" : replay ? "replay" : "ended"}
+      elapsed={elapsed}
+      onBack={() => (router.canGoBack() ? router.back() : router.replace("/"))}
+      compact={compact}
+      topInset={insets.top}
+    />
+  );
+
+  const seats = scenario ? buildSeats(scenario, language, room, you) : [];
+  const overlays = (
+    <>
+      {!compact && current && current.state === "streaming" && current.text ? (
+        <Captions name={who(current.speaker).name} color={studio.onAir} text={current.text} />
+      ) : null}
+      {scenario?.kind === "benchmark" && boardOn && !compact && view === "table" ? (
+        <MetricsTable scenario={scenario} turns={room.turns} t={t} />
+      ) : null}
+      <ReactionBurst reactions={room.reactions} />
+      {connection !== "live" && room.status !== "ended" ? (
+        <View style={s.banner}>
+          <Text style={s.bannerText}>{connection === "error" ? t.disconnected : t.connecting}</Text>
         </View>
       ) : null}
-    </View>
+      {help ? <ShortcutHelp t={t} onClose={() => setHelp(false)} /> : null}
+    </>
   );
+  const focus = room.speaking ?? room.thinking ?? (myTurn ? USER : room.turns.at(-1)?.speaker);
 
   const stage = (
     <View style={[s.stageWrap, compact && s.stageWrapCompact]}>
-      <Stage
-        compact={compact}
-        title={tableTitle}
-        subtitle={subtitle}
-        seats={scenario ? buildSeats(scenario, language, room, you) : []}
-      >
-        {!compact && current && current.state === "streaming" && current.text ? (
-          <Captions name={who(current.speaker).name} color={studio.onAir} text={current.text} />
-        ) : null}
-        {scenario?.kind === "benchmark" && boardOn && !compact ? (
-          <MetricsTable scenario={scenario} turns={room.turns} t={t} />
-        ) : null}
-        {connection !== "live" && room.status !== "ended" ? (
-          <View style={s.banner}>
-            <Text style={s.bannerText}>
-              {connection === "error" ? t.disconnected : t.connecting}
-            </Text>
-          </View>
-        ) : null}
-      </Stage>
+      {view === "speaker" ? (
+        <SpeakerView seats={seats} focus={focus} compact={compact} />
+      ) : view === "gallery" ? (
+        <GalleryView seats={seats} />
+      ) : (
+        <Stage compact={compact} title={tableTitle} subtitle={subtitle} seats={seats} />
+      )}
+      {/* Shared by every view, so switching views never replays reactions or captions. */}
+      <View style={[s.overlays, compact && s.overlaysCompact]} pointerEvents="box-none">
+        {overlays}
+      </View>
     </View>
   );
 
@@ -222,12 +289,13 @@ export default function CallRoom() {
       ref={list}
       title={t.thread}
       turns={room.turns}
+      agenda={room.agenda}
       report={room.report}
       who={who}
       t={t}
       composer={
-        userRole !== "observer" && live
-          ? { value: draft, onChange: setDraft, onSend: send, enabled: myTurn, placeholder }
+        canSpeak
+          ? { value: draft, onChange: setDraft, onSend: send, enabled: true, placeholder }
           : undefined
       }
     />
@@ -237,19 +305,26 @@ export default function CallRoom() {
     <ControlBar
       compact={compact}
       controls={controls}
-      status={{
-        live,
-        label: live ? t.live : replay ? t.replay : t.ended,
-        elapsed: live ? elapsed : "",
-      }}
+      tray={
+        picker && live ? (
+          <ReactionPicker
+            label={t.controls.react}
+            onPick={(r) => {
+              setPicker(false);
+              void session.react(r);
+            }}
+          />
+        ) : undefined
+      }
       end={live ? { label: t.controls.end, onPress: finish } : undefined}
     />
   );
 
+  const status = view === "table" ? null : tableTitle;
   const notice =
-    dictation.listening || actionError ? (
+    dictation.listening || actionError || status ? (
       <Text style={[s.notice, actionError ? { color: theme.danger } : null]}>
-        {actionError ?? `${t.listening} ${dictation.partial}`}
+        {actionError ?? (dictation.listening ? `${t.listening} ${dictation.partial}` : status)}
       </Text>
     ) : null;
 
@@ -315,42 +390,10 @@ const styles = (theme: Theme) =>
     callPage: { flex: 1, backgroundColor: studio.ink },
     row: { flexDirection: "row" },
     callColumn: { flex: 1, backgroundColor: studio.ink },
-    callBar: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: space.md,
-      paddingHorizontal: space.lg,
-      paddingVertical: space.md,
-    },
-    iconButton: {
-      width: 36,
-      height: 36,
-      borderRadius: radius.md,
-      backgroundColor: studio.control,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    callTitleBox: { flex: 1 },
-    callChannel: { color: studio.seatMuted, fontFamily: font.body, fontSize: type.xs },
-    callTitle: { color: studio.seatText, fontFamily: font.display, fontSize: type.lg },
-    livePill: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 6,
-      backgroundColor: studio.control,
-      paddingHorizontal: 10,
-      paddingVertical: 4,
-      borderRadius: radius.pill,
-    },
-    liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: studio.hangUp },
-    liveText: {
-      color: studio.seatText,
-      fontFamily: font.bodyBold,
-      fontSize: type.xs,
-      fontVariant: ["tabular-nums"],
-    },
     stageWrap: { flex: 1, paddingHorizontal: space.lg },
     stageWrapCompact: { paddingHorizontal: space.sm },
+    overlays: { position: "absolute", top: 0, bottom: 0, left: space.lg, right: space.lg },
+    overlaysCompact: { left: space.sm, right: space.sm },
     boardCompact: { paddingHorizontal: space.sm, paddingBottom: space.sm },
     compactStage: { height: "44%", minHeight: 250 },
     banner: {

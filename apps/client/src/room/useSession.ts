@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useReducer, useState } from "react";
+import type { Reaction } from "@sim/contracts";
+import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
 import { api } from "../api/client.ts";
 import { initialRoom, reduceRoom } from "./reducer.ts";
 
@@ -23,24 +24,32 @@ export function useSession(sessionId: string) {
     return () => sub.unsubscribe();
   }, [sessionId]);
 
-  const run = useCallback(async (action: () => Promise<unknown>) => {
-    setActionError(null);
-    try {
-      await action();
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : String(err));
-    }
-  }, []);
+  const actions = useMemo(() => {
+    const run = async (action: () => Promise<unknown>) => {
+      setActionError(null);
+      try {
+        await action();
+      } catch (err) {
+        setActionError(err instanceof Error ? err.message : String(err));
+      }
+    };
+    /** Background signals (acks, pacing) must never surface as errors to the user. */
+    const quiet = (action: () => Promise<unknown>) => {
+      action().catch(() => {});
+    };
+    const s = api.session;
+    return {
+      say: (text: string) => run(() => s.say.mutate({ sessionId, text })),
+      raiseHand: () => run(() => s.raiseHand.mutate({ sessionId })),
+      end: () => run(() => s.end.mutate({ sessionId })),
+      setTopic: (topic: string) => run(() => s.setTopic.mutate({ sessionId, topic })),
+      interrupt: () => run(() => s.interrupt.mutate({ sessionId })),
+      react: (reaction: Reaction) => run(() => s.react.mutate({ sessionId, reaction })),
+      ack: (turnId: string) => quiet(() => s.ack.mutate({ sessionId, turnId })),
+      setPacing: (voice: boolean) => quiet(() => s.setPacing.mutate({ sessionId, voice })),
+    };
+  }, [sessionId]);
 
-  const say = useCallback(
-    (text: string) => run(() => api.session.say.mutate({ sessionId, text })),
-    [run, sessionId],
-  );
-  const raiseHand = useCallback(
-    () => run(() => api.session.raiseHand.mutate({ sessionId })),
-    [run, sessionId],
-  );
-  const end = useCallback(() => run(() => api.session.end.mutate({ sessionId })), [run, sessionId]);
-
-  return { room, connection, actionError, say, raiseHand, end };
+  const clearError = useCallback(() => setActionError(null), []);
+  return { room, connection, actionError, clearError, ...actions };
 }

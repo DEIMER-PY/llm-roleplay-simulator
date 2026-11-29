@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, type LayoutChangeEvent, StyleSheet, Text, View } from "react-native";
 import { font, radius, studio, type } from "../ui/theme.ts";
 import { useReducedMotion } from "../ui/useReducedMotion.ts";
@@ -10,8 +10,6 @@ interface Props {
   /** Main line in the middle of the table (who speaks to whom, or the session state). */
   title: string;
   subtitle?: string;
-  /** Overlays drawn on top of the room (captions, scoreboard). */
-  children?: ReactNode;
   compact?: boolean;
 }
 
@@ -24,7 +22,7 @@ interface Px {
  * The meeting room seen from above: an oval of seats around a table. The speaker's voice
  * travels to the addressee as a beam, so the director's decisions are visible, not implied.
  */
-export function Stage({ seats, title, subtitle, children, compact = false }: Props) {
+export function Stage({ seats, title, subtitle, compact = false }: Props) {
   const [box, setBox] = useState({ w: 0, h: 0 });
   const onLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
@@ -104,7 +102,6 @@ export function Stage({ seats, title, subtitle, children, compact = false }: Pro
           })}
         </>
       ) : null}
-      {children}
     </View>
   );
 }

@@ -1,5 +1,6 @@
 import type { SessionEvent, SessionEventInput } from "@sim/contracts";
 import { describe, expect, it } from "vitest";
+import { threadItems } from "../src/call/thread-items.ts";
 import { initialRoom, reduceRoom } from "../src/room/reducer.ts";
 
 const run = (events: SessionEventInput[]) =>
@@ -94,5 +95,80 @@ describe("reduceRoom", () => {
   it("records a failed report", () => {
     const s = run([{ type: "report.ended", error: "quota" }]);
     expect(s.report).toEqual({ text: "", state: "error", error: "quota" });
+  });
+});
+
+describe("reduceRoom live features", () => {
+  const decided = (nextSpeaker: string): SessionEventInput => ({
+    type: "director.decided",
+    decision: { nextSpeaker, intent: "ask", reason: "x" },
+    source: "heuristic",
+  });
+
+  it("keeps the mood and the cut of each turn", () => {
+    const s = run([
+      { type: "turn.started", turnId: "t1", speaker: "lead", intent: "ask" },
+      { type: "turn.mood", turnId: "t1", mood: "skeptical" },
+      { type: "turn.interrupted", turnId: "t1" },
+      { type: "turn.ended", turnId: "t1" },
+    ]);
+    expect(s.turns[0]).toMatchObject({ mood: "skeptical", interrupted: true, state: "done" });
+  });
+
+  it("sets the agenda and marks where it changed in the thread", () => {
+    const s = run([
+      { type: "topic.changed", topic: "Pagos" },
+      { type: "turn.started", turnId: "t1", speaker: "lead", intent: "ask" },
+      { type: "turn.ended", turnId: "t1" },
+      { type: "topic.changed", topic: "Contratación" },
+    ]);
+    expect(s.topic).toBe("Contratación");
+    expect(s.agenda).toEqual([
+      { topic: "Pagos", atTurn: 0 },
+      { topic: "Contratación", atTurn: 1 },
+    ]);
+  });
+
+  it("shows who is thinking until their first words arrive", () => {
+    const thinking = run([decided("lead")]);
+    expect(thinking.thinking).toBe("lead");
+    const started = run([
+      decided("lead"),
+      { type: "turn.started", turnId: "t1", speaker: "lead", intent: "ask" },
+    ]);
+    expect(started.thinking).toBe("lead");
+    const talking = run([
+      decided("lead"),
+      { type: "turn.started", turnId: "t1", speaker: "lead", intent: "ask" },
+      { type: "turn.delta", turnId: "t1", text: "Hola" },
+    ]);
+    expect(talking.thinking).toBeNull();
+    expect(run([decided("user")]).thinking).toBeNull();
+  });
+
+  it("keeps the last six reactions", () => {
+    const s = run(
+      Array.from({ length: 8 }, (_, i) => ({
+        type: "user.reacted" as const,
+        reaction: i % 2 ? ("👏" as const) : ("👍" as const),
+      })),
+    );
+    expect(s.reactions).toHaveLength(6);
+    expect(s.reactions[0]?.id).toBe(3);
+    expect(s.reactions.at(-1)).toEqual({ id: 8, reaction: "👏" });
+  });
+});
+
+describe("threadItems", () => {
+  it("puts each agenda separator before the turn it preceded", () => {
+    const turn = (id: string) => ({ id, speaker: "a", text: id, state: "done" as const });
+    const items = threadItems(
+      [turn("t1"), turn("t2")],
+      [
+        { topic: "A", atTurn: 0 },
+        { topic: "B", atTurn: 2 },
+      ],
+    );
+    expect(items.map((i) => i.key)).toEqual(["topic-0", "t1", "t2", "topic-1"]);
   });
 });

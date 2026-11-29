@@ -2,7 +2,8 @@ import { z } from "zod";
 import { LanguageSchema, LocalizedTextSchema } from "./language.ts";
 import { PersonaDefinitionSchema } from "./persona.ts";
 
-export const ScenarioKindSchema = z.enum(["panel", "debate", "immersion", "benchmark", "meeting"]);
+/** Also the order the channel list groups them in. */
+export const ScenarioKindSchema = z.enum(["meeting", "panel", "debate", "immersion", "benchmark"]);
 export type ScenarioKind = z.infer<typeof ScenarioKindSchema>;
 
 export const TurnRulesSchema = z.object({

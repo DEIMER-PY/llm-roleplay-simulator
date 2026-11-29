@@ -1,4 +1,11 @@
-import { type Language, type ScenarioDefinition, type Speaker, USER } from "@sim/contracts";
+import {
+  type Language,
+  type Mood,
+  type ScenarioDefinition,
+  type Speaker,
+  USER,
+} from "@sim/contracts";
+import { type AvatarTraits, avatarTraits } from "../avatar/traits.ts";
 import type { RoomState } from "../room/reducer.ts";
 
 export interface Point {
@@ -19,6 +26,12 @@ export interface SeatView extends Point {
   addressed: boolean;
   /** Hand raised (user only). */
   handRaised: boolean;
+  /** The persona's latest mood; "thinking" while it prepares its turn. */
+  mood: Mood;
+  /** −1..1: where this seat's face turns (toward the speaker, or the speaker's addressee). */
+  lookX: number;
+  /** Illustrated face (personas only; the user keeps an initial badge). */
+  avatar?: AvatarTraits;
 }
 
 /** Rounded, with -0 folded into 0 so positions compare cleanly. */
@@ -53,7 +66,7 @@ export function seatLayout(
 export function buildSeats(
   scenario: ScenarioDefinition,
   language: Language,
-  room: Pick<RoomState, "speaking" | "turns" | "status" | "handRaised">,
+  room: Pick<RoomState, "speaking" | "turns" | "status" | "handRaised" | "thinking">,
   you: { name: string; caption: string; color: string },
 ): SeatView[] {
   const withUser = scenario.userRole !== "observer";
@@ -73,6 +86,12 @@ export function buildSeats(
     speaking: room.speaking === p.id,
     addressed: addressed === p.id,
     handRaised: false,
+    mood:
+      room.thinking === p.id
+        ? "thinking"
+        : (room.turns.findLast((t) => t.speaker === p.id && t.mood)?.mood ?? "neutral"),
+    lookX: 0,
+    avatar: avatarTraits(p),
   }));
   if (withUser && layout.user) {
     seats.push({
@@ -85,7 +104,20 @@ export function buildSeats(
       speaking: room.status === "awaiting_user",
       addressed: addressed === USER,
       handRaised: room.handRaised,
+      mood: "neutral",
+      lookX: 0,
     });
   }
-  return seats;
+  return aimGaze(seats, room.speaking ?? room.thinking, addressed);
+}
+
+/** Listeners face the speaker; the speaker faces whoever it addresses. */
+function aimGaze(seats: SeatView[], speaker: Speaker | null, addressed?: Speaker): SeatView[] {
+  const at = (id?: Speaker | null) => seats.find((s) => s.id === id);
+  const from = at(speaker);
+  return seats.map((seat) => {
+    const focus = seat.id === speaker ? at(addressed) : from;
+    if (!focus) return seat;
+    return { ...seat, lookX: round(Math.max(-1, Math.min(1, (focus.x - seat.x) / 1.5))) };
+  });
 }

@@ -112,18 +112,23 @@ export function createMockLlm(opts: MockOptions = {}): LlmPort {
 function reply(lang: Lang, messages: ChatMessage[], pick: (n: number) => number): string {
   const system = messages.find((m) => m.role === "system")?.content ?? "";
   const topic = system.match(/^(?:Tema de hoy|Today's topic): (.+)$/m)?.[1]?.trim();
-  const said = messages.filter((m) => m.role === "assistant").map((m) => m.content);
+  const history = messages.filter((m) => m.role !== "system").map((m) => m.content);
   const to = lastSpeaker(messages);
   const pool =
-    topic && !said.some((text) => text.includes(topic))
+    topic && !history.some((text) => text.includes(topic))
       ? TOPIC[lang]
       : !to
         ? OPENING[lang]
         : USER_LABELS.has(to)
           ? TO_USER[lang]
           : TO_PERSONA[lang];
-  const [mood, line] = pool[pick(pool.length)] ?? pool[0] ?? (["neutral", ""] as const);
-  return `[[mood:${mood}]] ${line.replace("{to}", to ?? "").replace("{topic}", topic ?? "")}`;
+  const render = ([mood, line]: Line) =>
+    [mood, line.replace("{to}", to ?? "").replace("{topic}", topic ?? "")] as const;
+  // Prefer lines nobody has said yet, so the demo never echoes a previous turn.
+  const fresh = pool.map(render).filter(([, line]) => !history.some((h) => h.includes(line)));
+  const options = fresh.length > 0 ? fresh : pool.map(render);
+  const [mood, line] = options[pick(options.length)] ?? (["neutral", ""] as const);
+  return `[[mood:${mood}]] ${line}`;
 }
 
 const REPORT_TEXT: Record<Lang, { title: string; turns: string; note: string }> = {

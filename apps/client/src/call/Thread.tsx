@@ -1,21 +1,26 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { type Speaker, USER } from "@sim/contracts";
-import { forwardRef } from "react";
+import { forwardRef, useMemo } from "react";
 import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Avatar } from "../avatar/Avatar.tsx";
+import type { AvatarTraits } from "../avatar/traits.ts";
 import type { UiCopy } from "../i18n/ui.ts";
-import type { RoomReport, RoomTurn } from "../room/reducer.ts";
+import type { RoomReport, RoomState, RoomTurn } from "../room/reducer.ts";
 import { Markdown } from "../ui/Markdown.tsx";
 import { font, radius, space, type Theme, type, useTheme } from "../ui/theme.ts";
+import { type ThreadItem, threadItems } from "./thread-items.ts";
 
 export interface Who {
   name: string;
   caption: string;
   color: string;
+  avatar?: AvatarTraits;
 }
 
 interface Props {
   title: string;
   turns: RoomTurn[];
+  agenda: RoomState["agenda"];
   report: RoomReport;
   who: (id: Speaker) => Who;
   t: UiCopy;
@@ -31,12 +36,13 @@ interface Props {
 }
 
 /** The chat side of the call: a channel-style message list, the minutes, and the composer. */
-export const Thread = forwardRef<FlatList<RoomTurn>, Props>(function Thread(
-  { title, turns, report, who, t, composer },
+export const Thread = forwardRef<FlatList<ThreadItem>, Props>(function Thread(
+  { title, turns, agenda, report, who, t, composer },
   ref,
 ) {
   const theme = useTheme();
   const s = styles(theme);
+  const items = useMemo(() => threadItems(turns, agenda), [turns, agenda]);
   return (
     <View style={s.panel}>
       <View style={s.header}>
@@ -45,20 +51,43 @@ export const Thread = forwardRef<FlatList<RoomTurn>, Props>(function Thread(
       </View>
       <FlatList
         ref={ref}
-        data={turns}
-        keyExtractor={(turn) => turn.id}
+        data={items}
+        keyExtractor={(item) => item.key}
         contentContainerStyle={s.list}
         onContentSizeChange={() => {
           if (ref && typeof ref !== "function") ref.current?.scrollToEnd({ animated: true });
         }}
         ListEmptyComponent={<Text style={s.empty}>{t.emptyThread}</Text>}
-        renderItem={({ item, index }) => {
+        renderItem={({ item: row, index }) => {
+          if (row.kind === "topic") {
+            return (
+              <View style={s.topic} accessibilityRole="header">
+                <View style={s.topicLine} />
+                <Ionicons name="flag" size={13} color={theme.accent} />
+                <Text style={s.topicText} numberOfLines={2}>
+                  {t.newTopic}: {row.topic}
+                </Text>
+                <View style={s.topicLine} />
+              </View>
+            );
+          }
+          const item = row.turn;
           const w = who(item.speaker);
-          const grouped = index > 0 && turns[index - 1]?.speaker === item.speaker;
+          const prev = items[index - 1];
+          const grouped = prev?.kind === "turn" && prev.turn.speaker === item.speaker;
           return (
             <View style={[s.message, grouped && s.grouped]}>
               <View style={s.gutter}>
-                {!grouped ? (
+                {!grouped && w.avatar ? (
+                  <Avatar
+                    traits={w.avatar}
+                    mood={item.mood ?? "neutral"}
+                    speaking={false}
+                    lookX={0}
+                    size={36}
+                    reduced
+                  />
+                ) : !grouped ? (
                   <View style={[s.avatar, { backgroundColor: w.color }]}>
                     <Text style={s.avatarText}>{w.name.slice(0, 1).toUpperCase()}</Text>
                   </View>
@@ -80,6 +109,7 @@ export const Thread = forwardRef<FlatList<RoomTurn>, Props>(function Thread(
                 ) : null}
                 <Text style={s.text}>
                   {item.text}
+                  {item.interrupted ? <Text style={s.cut}> — {t.cutOff}</Text> : null}
                   {item.state === "streaming" ? <Text style={s.cursor}> ▍</Text> : null}
                 </Text>
                 {item.state === "error" ? (
@@ -187,6 +217,23 @@ const styles = (theme: Theme) =>
     mentionText: { color: theme.accent, fontFamily: font.bodyBold, fontSize: type.xs },
     text: { color: theme.text, fontFamily: font.body, fontSize: type.md, lineHeight: 23 },
     cursor: { color: theme.accent },
+    cut: { color: theme.muted, fontFamily: font.body, fontSize: type.sm, fontStyle: "italic" },
+    topic: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: space.sm,
+      paddingTop: space.lg,
+      paddingBottom: space.xs,
+      paddingHorizontal: 4,
+    },
+    topicLine: { flex: 1, height: 1, backgroundColor: theme.border },
+    topicText: {
+      color: theme.accent,
+      fontFamily: font.bodyBold,
+      fontSize: type.xs,
+      maxWidth: "75%",
+      textAlign: "center",
+    },
     error: { color: theme.danger, fontFamily: font.body, fontSize: type.xs },
     minutes: {
       marginTop: space.lg,
