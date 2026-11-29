@@ -1,5 +1,6 @@
 import {
   DEFAULT_SPEECH_SETTINGS,
+  GEMINI_TTS_MODELS,
   type SpeechSettings,
   type SpeechSettingsPatch,
   SpeechSettingsSchema,
@@ -12,8 +13,15 @@ import type { SessionStorePort } from "./ports.ts";
 const KEY = "speech";
 /** Sentences kept in memory: a replay or a repeated line costs no quota. */
 const CACHE_MAX = 200;
-/** After Google says "out of quota", stop asking for a while; the client uses its voices. */
+/** Rest after a refusal that does not say how long to wait. */
 const QUOTA_PAUSE_MS = 60_000;
+
+/** How long Google asks to wait ("Please retry in 12h14m16s"), or a minute. */
+export function retryAfterMs(message: string): number {
+  const m = /retry in (?:(\d+)h)?(?:(\d+)m)?(?:([\d.]+)s)?/i.exec(message);
+  if (!m || !(m[1] || m[2] || m[3])) return QUOTA_PAUSE_MS;
+  return ((Number(m[1] ?? 0) * 60 + Number(m[2] ?? 0)) * 60 + Number(m[3] ?? 0)) * 1000;
+}
 
 export interface SpeechRuntimeOptions {
   /** The LLM provider's key when that provider is Gemini, so one key serves both. */
@@ -30,7 +38,8 @@ export interface SpeechRuntimeOptions {
 export class SpeechRuntime {
   private settings: SpeechSettings;
   private readonly cache = new Map<string, Uint8Array>();
-  private pausedUntil = 0;
+  /** Each model has its own free daily quota: one running out moves to the next. */
+  private readonly restUntil = new Map<string, number>();
 
   constructor(
     private readonly store: SessionStorePort,
@@ -57,40 +66,47 @@ export class SpeechRuntime {
     const next = SpeechSettingsSchema.parse({ ...this.settings, ...patch });
     if (next.model !== this.settings.model || next.apiKey !== this.settings.apiKey) {
       this.cache.clear();
-      this.pausedUntil = 0;
+      this.restUntil.clear();
     }
     this.settings = next;
     this.store.setSetting(KEY, next);
     return this.view();
   }
 
-  /** One sentence as WAV; throws TtsError (409 off, 429 quota, upstream status otherwise). */
+  /**
+   * A turn as WAV, with the chosen model or, once its free quota is spent, the other one.
+   * Throws TtsError: 409 off, 429 every model resting, the upstream status otherwise.
+   */
   async synthesize(req: TtsRequest, signal?: AbortSignal): Promise<Uint8Array> {
     const s = this.settings;
     const apiKey = this.key();
     if (s.engine !== "gemini" || !apiKey) throw new TtsError("Gemini voices are off", 409);
     const now = this.opts.now ?? Date.now;
-    if (now() < this.pausedUntil) throw new TtsError("Gemini TTS quota paused", 429);
 
-    const id = `${s.model}|${req.voice}|${req.style ?? ""}|${req.text}`;
+    const id = `${req.voice}|${req.style ?? ""}|${req.text}`;
     const hit = this.cache.get(id);
     if (hit) {
       this.cache.delete(id); // re-insert: most recently used last
       this.cache.set(id, hit);
       return hit;
     }
-    try {
-      const wav = await createGeminiTts({
-        apiKey,
-        model: s.model,
-        fetch: this.opts.fetch,
-      }).synthesize(req, signal);
-      this.cache.set(id, wav);
-      if (this.cache.size > CACHE_MAX) this.cache.delete(this.cache.keys().next().value as string);
-      return wav;
-    } catch (err) {
-      if (err instanceof TtsError && err.status === 429) this.pausedUntil = now() + QUOTA_PAUSE_MS;
-      throw err;
+    const models = [s.model, ...GEMINI_TTS_MODELS.filter((m) => m !== s.model)];
+    for (const model of models) {
+      if (now() < (this.restUntil.get(model) ?? 0)) continue;
+      try {
+        const wav = await createGeminiTts({ apiKey, model, fetch: this.opts.fetch }).synthesize(
+          req,
+          signal,
+        );
+        this.cache.set(id, wav);
+        if (this.cache.size > CACHE_MAX)
+          this.cache.delete(this.cache.keys().next().value as string);
+        return wav;
+      } catch (err) {
+        if (!(err instanceof TtsError && err.status === 429)) throw err;
+        this.restUntil.set(model, now() + retryAfterMs(err.message));
+      }
     }
+    throw new TtsError("Gemini TTS free quota spent for now", 429);
   }
 }

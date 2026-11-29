@@ -35,6 +35,8 @@ interface Copy {
   addressing: string;
   today: string;
   rigor: string;
+  /** Stands in for the conversation when nobody has spoken yet (APIs need one message). */
+  opening: string;
 }
 
 /** The only place where fixed prompt wording lives. */
@@ -76,7 +78,8 @@ export const COPY: Record<Language, Copy> = {
     addressing: "Dirígete a",
     today: "Fecha de hoy",
     rigor:
-      "Rigor: no inventes cifras, estudios, versiones, benchmarks ni fuentes. Si citas datos o documentación, usa solo lo que sepas con certeza, di de qué año es y prefiere documentación oficial y lo más reciente posible respecto a la fecha de hoy. Si lo que sabes puede estar desactualizado, dilo en una frase en vez de presentarlo como actual.",
+      "Rigor: no inventes cifras, porcentajes, estudios, informes, versiones, benchmarks ni fuentes, tampoco datos internos del equipo que nadie haya dicho en esta reunión; si hace falta un dato, pregúntalo o propón medirlo. Si citas datos o documentación reales, usa solo lo que sepas con certeza, di de qué año es y prefiere documentación oficial lo más reciente posible respecto a la fecha de hoy. Si lo que sabes puede estar desactualizado, dilo en una frase en vez de presentarlo como actual.",
+    opening: "(Empieza la reunión. Toma la palabra.)",
   },
   en: {
     rules:
@@ -115,7 +118,8 @@ export const COPY: Record<Language, Copy> = {
     addressing: "Address",
     today: "Today's date",
     rigor:
-      "Rigor: never invent figures, studies, versions, benchmarks or sources. When you cite data or documentation, use only what you know for sure, say which year it is from and prefer official documentation that is as recent as possible relative to today's date. If what you know may be outdated, say so in one sentence instead of presenting it as current.",
+      "Rigor: never invent figures, percentages, studies, reports, versions, benchmarks or sources, nor internal team data nobody has said in this meeting; if a number is needed, ask for it or propose measuring it. When you cite real data or documentation, use only what you know for sure, say which year it is from and prefer official documentation that is as recent as possible relative to today's date. If what you know may be outdated, say so in one sentence instead of presenting it as current.",
+    opening: "(The meeting starts. You have the floor.)",
   },
 };
 
@@ -196,5 +200,8 @@ export function composePrompt(input: ComposePromptInput): ChatMessage[] {
         ? { role: "assistant", content: heardText(language, turn) }
         : { role: "user", content: `${nameOf(turn.speaker)}: ${heardText(language, turn)}` },
     );
-  return [{ role: "system", content: system }, ...history];
+  // Chat APIs reject a request with no conversation turn, which the very first speaker has.
+  const turns: ChatMessage[] =
+    history.length > 0 ? history : [{ role: "user", content: copy.opening }];
+  return [{ role: "system", content: system }, ...turns];
 }

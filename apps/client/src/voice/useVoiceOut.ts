@@ -1,4 +1,9 @@
-import { type Language, type ScenarioDefinition, speakingBudgetMs } from "@sim/contracts";
+import {
+  type Language,
+  type ScenarioDefinition,
+  speakingBudgetMs,
+  TTS_TEXT_MAX,
+} from "@sim/contracts";
 import * as Speech from "expo-speech";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Platform } from "react-native";
@@ -7,7 +12,7 @@ import type { RoomTurn } from "../room/reducer.ts";
 import { createGeminiEngine, playInBrowser } from "./gemini.ts";
 import { castVoices, type SystemVoice, speechOptionsFor } from "./options.ts";
 import { type SpeechEngine, SpeechQueue, type Utterance } from "./queue.ts";
-import { splitSentences } from "./sentences.ts";
+import { packSentences, splitSentences } from "./sentences.ts";
 
 /**
  * expo-speech, guarded by a timeout: some platforms never report the end of an utterance
@@ -138,6 +143,15 @@ export function useVoiceOut(
       const options = speechOptionsFor(persona.voice, language, turn.mood, cast.get(persona.id));
       const say = (text: string) =>
         queue.push({ turnId: turn.id, speaker: turn.speaker, text, options });
+      // Gemini voices: the free quota counts requests, so a turn is spoken in one request
+      // once it is complete, instead of one per sentence while it streams.
+      if (Platform.OS === "web" && geminiReady && options.gemini) {
+        if (streaming) continue;
+        for (const piece of packSentences(turn.text.slice(at), TTS_TEXT_MAX)) say(piece);
+        progress.current.set(turn.id, -1);
+        queue.finish(turn.id, () => spokenRef.current(turn.id));
+        continue;
+      }
       const { done, rest } = splitSentences(turn.text.slice(at));
       for (const sentence of done) say(sentence);
       if (streaming) {

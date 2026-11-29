@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { isEcho, words } from "../src/voice/echo.ts";
 import { type SpeechEngine, SpeechQueue, type Utterance } from "../src/voice/queue.ts";
-import { splitSentences } from "../src/voice/sentences.ts";
+import { packSentences, splitSentences } from "../src/voice/sentences.ts";
 
 describe("splitSentences", () => {
   it("keeps the unfinished tail for later", () => {
@@ -100,5 +100,16 @@ describe("SpeechQueue", () => {
     expect(q.current).toBeNull();
     expect(ack).not.toHaveBeenCalled();
     expect(changes).toHaveBeenCalled();
+  });
+});
+
+describe("packSentences", () => {
+  it("keeps a turn in one piece when it fits", () => {
+    expect(packSentences("Hola. ¿Qué tal? Bien.", 100)).toEqual(["Hola. ¿Qué tal? Bien."]);
+  });
+  it("cuts between sentences, and inside one only when it alone is too long", () => {
+    expect(packSentences("Uno dos. Tres cuatro.", 12)).toEqual(["Uno dos.", "Tres cuatro."]);
+    expect(packSentences("palabra palabra palabra", 16)).toEqual(["palabra palabra", "palabra"]);
+    expect(packSentences("   ", 10)).toEqual([]);
   });
 });

@@ -29,6 +29,11 @@ describe("composePrompt", () => {
     expect(c).toContain(COPY.es.rigor);
     expect(compose()[0]?.content).not.toContain(COPY.es.rigor);
   });
+  it("gives the first speaker a turn to answer, since chat APIs reject an empty one", () => {
+    const msgs = compose();
+    expect(msgs).toHaveLength(2);
+    expect(msgs[1]).toEqual({ role: "user", content: COPY.es.opening });
+  });
   it("switches language", () => {
     const c = compose({ language: "en" })[0]?.content ?? "";
     expect(c).toContain("Respond exclusively in English.");

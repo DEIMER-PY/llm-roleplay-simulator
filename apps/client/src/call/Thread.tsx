@@ -57,6 +57,11 @@ export const Thread = forwardRef<FlatList<ThreadItem>, Props>(function Thread(
         onContentSizeChange={() => {
           if (ref && typeof ref !== "function") ref.current?.scrollToEnd({ animated: true });
         }}
+        // Content can be measured before the list has its height (opening a call or a
+        // recording); once it has one, jump to the latest message too.
+        onLayout={() => {
+          if (ref && typeof ref !== "function") ref.current?.scrollToEnd({ animated: false });
+        }}
         ListEmptyComponent={<Text style={s.empty}>{t.emptyThread}</Text>}
         renderItem={({ item: row, index }) => {
           if (row.kind === "topic") {

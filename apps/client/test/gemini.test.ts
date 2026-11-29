@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { createGeminiEngine, GEMINI_RETRY_MS, type Playback } from "../src/voice/gemini.ts";
+import {
+  createGeminiEngine,
+  FETCH_TIMEOUT_MS,
+  GEMINI_RETRY_MS,
+  type Playback,
+} from "../src/voice/gemini.ts";
 import { geminiStyle, type SpeechOptions, speechOptionsFor } from "../src/voice/options.ts";
 import type { SpeechEngine } from "../src/voice/queue.ts";
 
@@ -103,6 +108,34 @@ describe("Gemini engine", () => {
     t.tick(GEMINI_RETRY_MS);
     await t.speak("Tres");
     expect(t.fetchAudio).toHaveBeenCalledTimes(2);
+  });
+
+  it("waits for slow audio without cutting it, and uses the device voice past the limit", async () => {
+    vi.useFakeTimers();
+    try {
+      const said: string[] = [];
+      const engine = createGeminiEngine({
+        fallback: {
+          speak: (text, _o, done) => {
+            said.push(text);
+            done();
+          },
+          stop: () => {},
+        },
+        enabled: () => true,
+        fetchAudio: () => new Promise<Response>(() => {}), // never answers
+        play: () => ({ ended: Promise.resolve(), stop: () => {} }),
+      });
+      const done = vi.fn();
+      engine.speak("Hola", withGemini, done);
+      await vi.advanceTimersByTimeAsync(FETCH_TIMEOUT_MS - 1);
+      expect(done).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(said).toEqual(["Hola"]);
+      expect(done).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("never starts a clip that arrives after the speaker was cut off", async () => {

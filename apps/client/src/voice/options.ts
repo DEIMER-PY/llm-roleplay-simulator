@@ -55,12 +55,12 @@ export const MOOD_PROSODY: Record<Mood, { pitch: number; rate: number }> = {
 
 /**
  * System voices give no gender field, so the common names of the voices shipped by
- * Windows, macOS, Android and Chrome are matched instead ("Microsoft Pablo", "Paulina"…).
+ * Windows, macOS, Android, Chrome and Edge's natural voices are matched instead ("Microsoft Pablo", "Paulina"…).
  */
 const FEMALE =
-  /female|mujer|helena|laura|sabina|elvira|dalia|paloma|paulina|monica|mónica|marisol|lucia|lucía|elena|ximena|camila|salome|salomé|zira|aria|jenny|samantha|susan|hazel|karen|victoria|google/i;
+  /female|mujer|helena|laura|sabina|elvira|dalia|paloma|paulina|monica|mónica|marisol|lucia|lucía|elena|ximena|camila|salome|salomé|zira|aria|jenny|samantha|susan|hazel|karen|victoria|google|\b(?:ana|andrea|belkys|catalina|karina|paola|sofia|sofía|maria|maría|abril|irene|triana|marta|michelle|sonia|libby|natasha|emma|ava|ana)\b/i;
 const MALE =
-  /\bmale\b|hombre|pablo|raul|raúl|jorge|alvaro|álvaro|juan|diego|andres|andrés|gonzalo|tomas|tomás|alonso|david|mark|guy|george|daniel|alex|fred/i;
+  /\bmale\b|hombre|pablo|raul|raúl|jorge|alvaro|álvaro|juan|diego|andres|andrés|gonzalo|tomas|tomás|alonso|david|mark|guy|george|daniel|alex|fred|\b(?:lorenzo|emilio|victor|víctor|sebastian|sebastián|luis|mateo|federico|arnau|saul|saúl|teo|gerardo|carlos|nicolas|nicolás|rodrigo|christopher|eric|roger|steffan|ryan|william|brian|andrew|thomas)\b/i;
 
 function genderOf(v: SystemVoice): Voice["gender"] | undefined {
   if (MALE.test(v.name)) return "male";

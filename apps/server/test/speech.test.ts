@@ -1,5 +1,7 @@
+import { GEMINI_TTS_MODELS } from "@sim/contracts";
 import { describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.ts";
+import { retryAfterMs } from "../src/speech-runtime.ts";
 import { testStack } from "./helpers.ts";
 
 const config = { corsOrigins: ["http://localhost:8081"] };
@@ -63,13 +65,29 @@ describe("Gemini voices", () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
-  it("stops asking for a while once the free quota runs out", async () => {
+  it("stops asking for a while once every model's free quota runs out", async () => {
     const fetch = vi.fn(async () => new Response("quota", { status: 429 }));
     const { tts, speech } = stack(fetch);
     speech.update({ engine: "gemini", apiKey: "k" });
     expect((await tts(say)).status).toBe(429);
     expect((await tts({ ...say, text: "Otra frase" })).status).toBe(429);
-    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledTimes(GEMINI_TTS_MODELS.length);
+  });
+
+  it("moves to the other model when one runs out, for as long as Google asks", async () => {
+    const spent = "Rate limit exceeded (limit: 10 requests per day). Please retry in 12h14m16s.";
+    const fetch = vi.fn(async (_url: unknown, init?: RequestInit) =>
+      String(init?.body).includes(GEMINI_TTS_MODELS[0])
+        ? new Response(spent, { status: 429 })
+        : geminiReply(),
+    );
+    const { tts, speech } = stack(fetch as typeof globalThis.fetch);
+    speech.update({ engine: "gemini", model: GEMINI_TTS_MODELS[0], apiKey: "k" });
+    expect((await tts(say)).status).toBe(200);
+    expect((await tts({ ...say, text: "Otra frase" })).status).toBe(200);
+    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(retryAfterMs(spent)).toBe(((12 * 60 + 14) * 60 + 16) * 1000);
+    expect(retryAfterMs("quota")).toBe(60_000);
   });
 
   it("rejects malformed requests", async () => {

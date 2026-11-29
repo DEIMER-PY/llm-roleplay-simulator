@@ -79,8 +79,8 @@ export type SpeechSettingsView = z.infer<typeof SpeechSettingsViewSchema>;
 export const SpeechSettingsPatchSchema = SpeechSettingsSchema.partial();
 export type SpeechSettingsPatch = z.infer<typeof SpeechSettingsPatchSchema>;
 
-/** Most a single TTS request may carry (one or two sentences of a turn). */
-export const TTS_TEXT_MAX = 600;
+/** Most a single TTS request may carry (a whole turn, usually; longer ones are split). */
+export const TTS_TEXT_MAX = 1200;
 
 export const TtsRequestSchema = z.object({
   text: z.string().trim().min(1).max(TTS_TEXT_MAX),

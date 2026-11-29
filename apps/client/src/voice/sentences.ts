@@ -16,3 +16,39 @@ export function splitSentences(buffer: string): { done: string[]; rest: string }
   }
   return { done, rest: buffer.slice(last).trimStart() };
 }
+
+/**
+ * A whole turn in as few pieces as possible, each at most `max` characters and cut only
+ * between sentences (a single overlong sentence is cut at a space). Used where every
+ * request counts, like Gemini voices on a free quota.
+ */
+export function packSentences(text: string, max: number): string[] {
+  const { done, rest } = splitSentences(`${text} `);
+  const sentences = [...done, rest.trim()].filter(Boolean);
+  const out: string[] = [];
+  let cur = "";
+  const push = (piece: string) => {
+    if (!cur) cur = piece;
+    else if (cur.length + 1 + piece.length <= max) cur = `${cur} ${piece}`;
+    else {
+      out.push(cur);
+      cur = piece;
+    }
+  };
+  for (const s of sentences) {
+    if (s.length <= max) {
+      push(s);
+      continue;
+    }
+    let left = s;
+    while (left.length > max) {
+      const cut = left.lastIndexOf(" ", max);
+      const at = cut > 0 ? cut : max;
+      push(left.slice(0, at).trim());
+      left = left.slice(at).trim();
+    }
+    if (left) push(left);
+  }
+  if (cur) out.push(cur);
+  return out;
+}

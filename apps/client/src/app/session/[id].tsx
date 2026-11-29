@@ -105,8 +105,8 @@ export default function CallRoom() {
   // With voice on, the server waits for each turn to be heard before the next one.
   const { setPacing } = session;
   useEffect(() => {
-    if (live) setPacing(voiceOn);
-  }, [live, voiceOn, setPacing]);
+    if (live && !replay) setPacing(voiceOn);
+  }, [live, replay, voiceOn, setPacing]);
 
   const you: Who = { name: t.you, caption: t.seatRole[userRole], color: theme.accent };
   const who = (id: Speaker): Who => {

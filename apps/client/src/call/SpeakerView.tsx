@@ -25,6 +25,10 @@ export function SpeakerView({ seats, focus, compact = false }: Props) {
   const stripH = compact ? 72 : 104;
   const mainW = Math.max(0, box.w - space.md * 2);
   const mainH = Math.max(0, box.h - stripH - space.md * 3);
+  // Thumbnails share the width so the whole cast stays in view; only a crowd that would
+  // shrink them below MIN_THUMB falls back to scrolling the strip.
+  const room = box.w - space.md * 2 - space.sm * Math.max(0, others.length - 1);
+  const thumbW = Math.max(MIN_THUMB, Math.min(Math.round(stripH * 1.4), room / others.length));
 
   return (
     <View style={styles.room} onLayout={onLayout}>
@@ -43,7 +47,7 @@ export function SpeakerView({ seats, focus, compact = false }: Props) {
               <Tile
                 key={seat.id}
                 seat={seat}
-                width={Math.round(stripH * 1.4)}
+                width={Math.floor(thumbW)}
                 height={stripH}
                 reduced={reduced}
                 mini
@@ -55,6 +59,8 @@ export function SpeakerView({ seats, focus, compact = false }: Props) {
     </View>
   );
 }
+
+const MIN_THUMB = 88;
 
 const styles = StyleSheet.create({
   room: {

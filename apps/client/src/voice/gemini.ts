@@ -24,6 +24,8 @@ export interface GeminiEngineDeps {
 export const GEMINI_RETRY_MS = 60_000;
 /** Sentences fetched ahead of time, waiting for their turn in the queue. */
 const PREFETCH_MAX = 12;
+/** Longest wait for a sentence's audio (Gemini takes a few seconds per sentence). */
+export const FETCH_TIMEOUT_MS = 15_000;
 
 /**
  * Speaks a persona's sentence with its Gemini voice, acting out its mood. Sentences are
@@ -68,29 +70,39 @@ export function createGeminiEngine(deps: GeminiEngineDeps): SpeechEngine {
     },
     speak(text, options, done) {
       if (!usable(options)) return deps.fallback.speak(text, options, done);
+      const key = keyOf(text, options);
+      const mine = epoch;
       let settled = false;
+      let guard: ReturnType<typeof setTimeout> | undefined;
       const finish = () => {
         if (settled) return;
         settled = true;
         clearTimeout(guard);
         done();
       };
-      // Same safety net as the device engine: a stuck clip never stalls the call.
-      const guard = setTimeout(finish, speakingBudgetMs(text) * 2);
-      const key = keyOf(text, options);
-      const mine = epoch;
+      /** The device voice says this sentence instead (unless the speaker was cut off). */
+      const device = () => {
+        if (settled) return;
+        if (mine !== epoch) return finish();
+        settled = true;
+        clearTimeout(guard);
+        deps.fallback.speak(text, options, done);
+      };
+      // Waiting for the audio has its own limit: a slow or busy server never means silence.
+      guard = setTimeout(device, FETCH_TIMEOUT_MS);
       request(text, options).then((audio) => {
         pending.delete(key);
         if (settled) return;
         if (mine !== epoch) return finish();
-        if (!audio) {
-          clearTimeout(guard);
-          settled = true;
-          deps.fallback.speak(text, options, done);
-          return;
-        }
+        if (!audio) return device();
+        clearTimeout(guard);
         const playback = deps.play(audio);
         current = playback;
+        // Counted from the first sound, like the device engine: a stuck clip never stalls.
+        guard = setTimeout(() => {
+          playback.stop();
+          finish();
+        }, speakingBudgetMs(text) * 2);
         playback.ended.then(() => {
           if (current === playback) current = null;
           finish();
