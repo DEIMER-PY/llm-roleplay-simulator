@@ -12,17 +12,17 @@ Simulador multiplataforma (web, escritorio, Android, iOS) donde varios LLM gratu
 
 ## Estado
 
-| Pieza                                                                                     | Estado |
-| ----------------------------------------------------------------------------------------- | ------ |
-| `packages/contracts` — esquemas Zod (escenarios, personas, turnos, eventos, métricas)     | ✅     |
-| `packages/core` — reglas de turno, director heurístico + director IA, prompts, informes   | ✅     |
-| `packages/llm` — gateway OpenAI-compatible (OmniRoute) + LLM simulado sin conexión        | ✅     |
+| Pieza                                                                                                                        | Estado |
+| ---------------------------------------------------------------------------------------------------------------------------- | ------ |
+| `packages/contracts` — esquemas Zod (escenarios, personas, turnos, eventos, métricas)                                        | ✅     |
+| `packages/core` — reglas de turno, director heurístico + director IA, prompts, informes                                      | ✅     |
+| `packages/llm` — gateway OpenAI-compatible (OmniRoute) + LLM simulado sin conexión                                           | ✅     |
 | `packages/scenarios` — reunión libre, equipo de proyecto, panel técnico, debate Rust vs C, inmersión, benchmark de incidente | ✅     |
-| `apps/server` — Hono + tRPC, SSE con reanudación, historial, ajustes y memoria en SQLite  | ✅     |
-| `apps/client` — Expo: videollamada con avatares, tres vistas, voz, grabaciones, memoria   | ✅     |
-| Ejecutable portable (Node SEA) para Windows, macOS y Linux                                | ✅     |
-| `apps/desktop` — Tauri v2 con el servidor como sidecar                                    | ✅     |
-| Releases automáticos (`.github/workflows/release.yml`)                                    | ✅     |
+| `apps/server` — Hono + tRPC, SSE con reanudación, historial, ajustes y memoria en SQLite                                     | ✅     |
+| `apps/client` — Expo: videollamada con avatares, tres vistas, voz, grabaciones, memoria                                      | ✅     |
+| Ejecutable portable (Node SEA) para Windows, macOS y Linux                                                                   | ✅     |
+| `apps/desktop` — Tauri v2 con el servidor como sidecar                                                                       | ✅     |
+| Releases automáticos (`.github/workflows/release.yml`)                                                                       | ✅     |
 
 ## Cómo funciona
 
@@ -37,7 +37,7 @@ Simulador multiplataforma (web, escritorio, Android, iOS) donde varios LLM gratu
 - **Tres vistas** (mesa, orador, galería; tecla `V`) y diseño compacto para el móvil.
 - **Voz frase a frase** con subtítulos; el siguiente turno espera a que termine la lectura. **Micrófono abierto** con corte por voz (al decir dos palabras interrumpes a quien habla) o pulsa y habla con `Espacio`.
 - **Tema en vivo** (`T`): cámbialo en mitad de la llamada y el equipo lo retoma. **Reacciones** (`R`), **interrumpir** y **mano levantada** en los escenarios de público.
-- **Presentaciones**: el botón *Presentaciones* (o pedir "preséntense") hace que cada personaje diga su nombre, el modelo con el que funciona y el rol que quiere.
+- **Presentaciones**: el botón _Presentaciones_ (o pedir "preséntense") hace que cada personaje diga su nombre, el modelo con el que funciona y el rol que quiere.
 - **Memoria del equipo** por escenario de reunión: al terminar, el modelo del acta anota quién es quién, quién se encarga de qué y lo decidido; la próxima reunión empieza sabiéndolo. Se puede revisar, añadir, borrar o vaciar desde la pantalla del escenario.
 - Atajos: `?` muestra todos.
 
