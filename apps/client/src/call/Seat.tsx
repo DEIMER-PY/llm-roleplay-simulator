@@ -2,6 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { useEffect, useRef } from "react";
 import { Animated, Easing, StyleSheet, Text, View } from "react-native";
 import { Avatar } from "../avatar/Avatar.tsx";
+import { inkOn } from "../avatar/traits.ts";
 import { font, radius, studio, type } from "../ui/theme.ts";
 import { useReducedMotion } from "../ui/useReducedMotion.ts";
 import type { SeatView } from "./seats.ts";
@@ -34,7 +35,7 @@ export function Face({ seat, size, reduced }: { seat: SeatView; size: number; re
   }
   return (
     <View style={[styles.badge, { width: size, height: size, backgroundColor: seat.color }]}>
-      <Text style={[styles.initial, { fontSize: size * 0.42 }]}>
+      <Text style={[styles.initial, { fontSize: size * 0.42, color: inkOn(seat.color) }]}>
         {seat.name.slice(0, 1).toUpperCase()}
       </Text>
     </View>
@@ -183,9 +184,11 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     alignItems: "center",
     justifyContent: "center",
+    borderWidth: 2,
+    borderColor: "rgba(255, 255, 255, 0.22)",
     boxShadow: "0 6px 16px rgba(0, 0, 0, 0.35)",
   },
-  initial: { color: "#fff", fontFamily: font.display },
+  initial: { fontFamily: font.display },
   hand: {
     position: "absolute",
     top: 0,

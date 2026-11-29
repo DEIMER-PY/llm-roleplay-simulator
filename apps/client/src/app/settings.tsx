@@ -21,6 +21,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "../api/client.ts";
 import { useScenarios } from "../api/useScenarios.ts";
 import { modelSlots, suggest } from "../settings/slots.ts";
+import { AppearancePanel } from "../shell/AppearancePanel.tsx";
 import { useLanguage } from "../ui/LanguageContext.tsx";
 import { font, radius, space, type Theme, type, useTheme } from "../ui/theme.ts";
 
@@ -131,7 +132,8 @@ export default function Settings() {
       </View>
 
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
-        <Text style={s.title}>{t.title}</Text>
+        <AppearancePanel t={ui} />
+        <Text style={[s.title, s.sectionGap]}>{t.title}</Text>
         <Text style={s.intro}>{t.intro}</Text>
 
         {!saved && !feedback ? <ActivityIndicator color={theme.accent} /> : null}
@@ -297,6 +299,7 @@ const styles = (theme: Theme) =>
       paddingBottom: space.xxl * 2,
     },
     title: { color: theme.text, fontFamily: font.display, fontSize: type.xxl, lineHeight: 36 },
+    sectionGap: { marginTop: space.xl },
     intro: { color: theme.muted, fontFamily: font.body, fontSize: type.md, lineHeight: 23 },
     label: { color: theme.text, fontFamily: font.bodyBold, fontSize: type.sm, marginTop: space.sm },
     section: {

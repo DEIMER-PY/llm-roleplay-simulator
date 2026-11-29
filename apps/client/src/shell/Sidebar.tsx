@@ -12,7 +12,7 @@ import { useHistory } from "../api/useHistory.ts";
 import type { UiCopy } from "../i18n/ui.ts";
 import { type IconName, KIND_ICON } from "../ui/emblems.ts";
 import { Logo } from "../ui/Logo.tsx";
-import { font, kindColor, radius, space, studio, type Theme, type, useTheme } from "../ui/theme.ts";
+import { font, radius, space, studio, type Theme, type, useTheme } from "../ui/theme.ts";
 
 const KIND_ORDER = ScenarioKindSchema.options;
 
@@ -120,11 +120,7 @@ export function Sidebar({
                 }
                 leading={
                   <View style={s.recTile}>
-                    <Ionicons
-                      name="play"
-                      size={12}
-                      color={sc ? kindColor[sc.kind] : theme.railText}
-                    />
+                    <Ionicons name="play" size={12} color={theme.railText} />
                   </View>
                 }
                 title={sc?.title[language] ?? h.scenarioId}
@@ -178,22 +174,25 @@ export function Sidebar({
 }
 
 /** A scenario kind as a coloured tile: the same mark in the rail, the lobby and the cards. */
+/**
+ * The room's mark: a monochrome glyph on a graphite tile, like a server icon, so the
+ * list reads as one family in every theme instead of a row of competing colours.
+ */
 export function KindTile({ kind, size }: { kind: ScenarioKind; size: number }) {
-  const color = kindColor[kind];
   return (
     <View
       style={{
         width: size,
         height: size,
-        borderRadius: size * 0.32,
-        backgroundColor: `${color}2E`,
+        borderRadius: size * 0.3,
+        backgroundColor: "#232327",
         borderWidth: 1,
-        borderColor: `${color}55`,
+        borderColor: "rgba(255, 255, 255, 0.08)",
         alignItems: "center",
         justifyContent: "center",
       }}
     >
-      <Ionicons name={KIND_ICON[kind]} size={Math.round(size * 0.5)} color={color} />
+      <Ionicons name={KIND_ICON[kind]} size={Math.round(size * 0.52)} color="#F4F4F5" />
     </View>
   );
 }

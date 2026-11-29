@@ -1,6 +1,6 @@
 import type { Mood } from "@sim/contracts";
 import { useEffect, useRef, useState } from "react";
-import { Animated, Easing } from "react-native";
+import { Animated, Easing, Image, Text, View } from "react-native";
 import Svg, { Circle, ClipPath, Defs, Ellipse, G, Line, Path, Rect } from "react-native-svg";
 import { useSvgId } from "../ui/useSvgId.ts";
 import { expressionFor, fromVector, toVector } from "./expressions.ts";
@@ -21,12 +21,82 @@ interface Props {
 const LIPS = "#5A1F24";
 const PUPIL = "#1B1B1F";
 
+const MOOD_EMOJI: Partial<Record<Mood, string>> = {
+  happy: "😄",
+  amused: "😂",
+  thinking: "🤔",
+  skeptical: "🤨",
+  surprised: "😮",
+  concerned: "😟",
+  annoyed: "😤",
+};
+
+/**
+ * A persona's face: their portrait photo when it has one and it loads, otherwise (no
+ * network, the offline build) the illustrated face. Either way the mood shows.
+ */
+export function Avatar(props: Props) {
+  const [failed, setFailed] = useState(false);
+  const photo = props.traits.photo;
+  if (!photo || failed) return <Illustration {...props} />;
+  return <Photo {...props} uri={photo} onError={() => setFailed(true)} />;
+}
+
+function Photo({
+  uri,
+  onError,
+  mood,
+  speaking,
+  size,
+  reduced,
+}: Props & { uri: string; onError: () => void }) {
+  const flap = useFlap(speaking && mood !== "thinking", reduced);
+  const emoji = MOOD_EMOJI[mood];
+  const badge = Math.min(34, Math.max(16, Math.round(size * 0.3)));
+  return (
+    <View
+      style={{ width: size, height: size }}
+      importantForAccessibility="no-hide-descendants"
+      accessibilityElementsHidden
+    >
+      <Image
+        source={{ uri }}
+        onError={onError}
+        style={{
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+          transform: [{ scale: 1 + flap * 0.025 }],
+        }}
+      />
+      {emoji && size >= 32 ? (
+        <View
+          style={{
+            position: "absolute",
+            right: -2,
+            bottom: -2,
+            width: badge,
+            height: badge,
+            borderRadius: badge / 2,
+            backgroundColor: "#FFFFFF",
+            alignItems: "center",
+            justifyContent: "center",
+            boxShadow: "0 2px 6px rgba(0, 0, 0, 0.35)",
+          }}
+        >
+          <Text style={{ fontSize: badge * 0.62, lineHeight: badge * 0.9 }}>{emoji}</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 /**
  * An illustrated, animated face drawn in SVG (viewBox 100×100, clipped to a circle).
  * It breathes, blinks, eases between expressions, turns toward the speaker, talks while
  * it holds the floor and shows thinking dots. Every motion stops under reduced motion.
  */
-export function Avatar({ traits, mood, speaking, lookX, size, reduced }: Props) {
+function Illustration({ traits, mood, speaking, lookX, size, reduced }: Props) {
   const clipId = useSvgId("av");
   const tweened = useTween([...toVector(expressionFor(mood)), lookX], 280, reduced);
   const face = fromVector(tweened);

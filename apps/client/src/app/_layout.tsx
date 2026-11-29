@@ -11,10 +11,9 @@ import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { LanguageProvider } from "../ui/LanguageContext.tsx";
-import { useTheme } from "../ui/theme.ts";
+import { ThemeProvider, useAppearance } from "../ui/theme.ts";
 
 export default function RootLayout() {
-  const theme = useTheme();
   const [loaded, error] = useFonts({
     AtkinsonHyperlegible_400Regular,
     AtkinsonHyperlegible_700Bold,
@@ -26,15 +25,22 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <LanguageProvider>
-        <StatusBar style="light" />
-        <Stack
-          screenOptions={{
-            headerShown: false,
-            contentStyle: { backgroundColor: theme.bg },
-          }}
-        />
-      </LanguageProvider>
+      <ThemeProvider>
+        <LanguageProvider>
+          <Screens />
+        </LanguageProvider>
+      </ThemeProvider>
     </SafeAreaProvider>
+  );
+}
+
+/** The navigator, painted with the chosen theme. */
+function Screens() {
+  const { theme, resolved } = useAppearance();
+  return (
+    <>
+      <StatusBar style={resolved === "dark" ? "light" : "dark"} />
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.bg } }} />
+    </>
   );
 }

@@ -36,7 +36,13 @@ export const projectTeam = {
       emblem: "api",
       stack: ["Node.js", "REST", "GraphQL", "Redis"],
       color: "#3d5a80",
-      avatar: { skin: 2, hair: "short", hairColor: "#2b1d14", accessory: "beard" },
+      avatar: {
+        skin: 2,
+        hair: "short",
+        hairColor: "#2b1d14",
+        accessory: "beard",
+        photo: "https://randomuser.me/api/portraits/men/32.jpg",
+      },
     },
     {
       id: "fernanda",
@@ -56,7 +62,13 @@ export const projectTeam = {
       emblem: "ui",
       stack: ["React", "CSS", "a11y", "Figma"],
       color: "#ee6c4d",
-      avatar: { skin: 3, hair: "long", hairColor: "#1b120e", accessory: "earrings" },
+      avatar: {
+        skin: 3,
+        hair: "long",
+        hairColor: "#1b120e",
+        accessory: "earrings",
+        photo: "https://randomuser.me/api/portraits/women/19.jpg",
+      },
     },
     {
       id: "diego",
@@ -76,7 +88,13 @@ export const projectTeam = {
       emblem: "data",
       stack: ["PostgreSQL", "SQL", "Prisma"],
       color: "#2a9d8f",
-      avatar: { skin: 1, hair: "curly", hairColor: "#5a3a22", accessory: "glasses" },
+      avatar: {
+        skin: 1,
+        hair: "curly",
+        hairColor: "#5a3a22",
+        accessory: "glasses",
+        photo: "https://randomuser.me/api/portraits/men/45.jpg",
+      },
     },
     {
       id: "valentina",
@@ -96,7 +114,13 @@ export const projectTeam = {
       emblem: "qa",
       stack: ["Vitest", "Playwright", "E2E"],
       color: "#e9c46a",
-      avatar: { skin: 0, hair: "bob", hairColor: "#c9a26b", accessory: "none" },
+      avatar: {
+        skin: 0,
+        hair: "bob",
+        hairColor: "#c9a26b",
+        accessory: "none",
+        photo: "https://randomuser.me/api/portraits/women/31.jpg",
+      },
     },
     {
       id: "renata",
@@ -117,7 +141,13 @@ export const projectTeam = {
       emblem: "review",
       stack: ["Code review", "Checklists"],
       color: "#8e7dbe",
-      avatar: { skin: 4, hair: "bun", hairColor: "#0f0b0a", accessory: "glasses" },
+      avatar: {
+        skin: 4,
+        hair: "bun",
+        hairColor: "#0f0b0a",
+        accessory: "glasses",
+        photo: "https://randomuser.me/api/portraits/women/36.jpg",
+      },
     },
     {
       id: "omar",
@@ -134,7 +164,13 @@ export const projectTeam = {
       emblem: "deploy",
       stack: ["Docker", "GitHub Actions", "Fly.io"],
       color: "#457b9d",
-      avatar: { skin: 5, hair: "bald", hairColor: "#1a1a1a", accessory: "beard" },
+      avatar: {
+        skin: 5,
+        hair: "bald",
+        hairColor: "#1a1a1a",
+        accessory: "beard",
+        photo: "https://randomuser.me/api/portraits/men/53.jpg",
+      },
     },
     {
       id: "ada",
@@ -155,7 +191,13 @@ export const projectTeam = {
       emblem: "ai",
       stack: ["LLMs", "Rubrics", "Evals"],
       color: "#c2185b",
-      avatar: { skin: 2, hair: "long", hairColor: "#6b4630", accessory: "none" },
+      avatar: {
+        skin: 2,
+        hair: "long",
+        hairColor: "#6b4630",
+        accessory: "none",
+        photo: "https://randomuser.me/api/portraits/women/40.jpg",
+      },
     },
   ],
 } as const;

@@ -26,7 +26,13 @@ export const techPanel = {
       emblem: "code",
       stack: ["System design", "Code review"],
       color: "#e4572e",
-      avatar: { skin: 2, hair: "long", hairColor: "#3b2a20", accessory: "glasses" },
+      avatar: {
+        skin: 2,
+        hair: "long",
+        hairColor: "#3b2a20",
+        accessory: "glasses",
+        photo: "https://randomuser.me/api/portraits/women/41.jpg",
+      },
     },
     {
       id: "product-manager",
@@ -43,7 +49,13 @@ export const techPanel = {
       emblem: "product",
       stack: ["Roadmap", "OKRs"],
       color: "#17bebb",
-      avatar: { skin: 3, hair: "short", hairColor: "#1f1a17", accessory: "beard" },
+      avatar: {
+        skin: 3,
+        hair: "short",
+        hairColor: "#1f1a17",
+        accessory: "beard",
+        photo: "https://randomuser.me/api/portraits/men/61.jpg",
+      },
     },
     {
       id: "hr",
@@ -60,7 +72,13 @@ export const techPanel = {
       emblem: "people",
       stack: ["Cultura", "Soft skills"],
       color: "#76b041",
-      avatar: { skin: 1, hair: "curly", hairColor: "#7a4a2a", accessory: "earrings" },
+      avatar: {
+        skin: 1,
+        hair: "curly",
+        hairColor: "#7a4a2a",
+        accessory: "earrings",
+        photo: "https://randomuser.me/api/portraits/women/54.jpg",
+      },
     },
     {
       id: "cfo",
@@ -77,7 +95,13 @@ export const techPanel = {
       emblem: "finance",
       stack: ["Costos", "ROI"],
       color: "#ffc914",
-      avatar: { skin: 0, hair: "bald", hairColor: "#9a9a9a", accessory: "glasses" },
+      avatar: {
+        skin: 0,
+        hair: "bald",
+        hairColor: "#9a9a9a",
+        accessory: "glasses",
+        photo: "https://randomuser.me/api/portraits/men/21.jpg",
+      },
     },
   ],
 } as const;

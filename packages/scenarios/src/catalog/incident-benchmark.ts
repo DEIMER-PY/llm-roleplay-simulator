@@ -28,7 +28,13 @@ export const incidentBenchmark = {
       emblem: "pager",
       stack: ["On-call", "Grafana", "Runbooks"],
       color: "#76b900",
-      avatar: { skin: 5, hair: "short", hairColor: "#0b0b0b", accessory: "glasses" },
+      avatar: {
+        skin: 5,
+        hair: "short",
+        hairColor: "#0b0b0b",
+        accessory: "glasses",
+        photo: "https://randomuser.me/api/portraits/men/49.jpg",
+      },
     },
     {
       id: "gpt-oss",
@@ -40,7 +46,13 @@ export const incidentBenchmark = {
       emblem: "api",
       stack: ["Go", "gRPC", "Kafka"],
       color: "#10a37f",
-      avatar: { skin: 2, hair: "bob", hairColor: "#3a2a1a", accessory: "none" },
+      avatar: {
+        skin: 2,
+        hair: "bob",
+        hairColor: "#3a2a1a",
+        accessory: "none",
+        photo: "https://randomuser.me/api/portraits/men/4.jpg",
+      },
     },
     {
       id: "gemma",
@@ -52,7 +64,13 @@ export const incidentBenchmark = {
       emblem: "cloud",
       stack: ["Kubernetes", "Terraform"],
       color: "#4285f4",
-      avatar: { skin: 1, hair: "long", hairColor: "#e0b25e", accessory: "earrings" },
+      avatar: {
+        skin: 1,
+        hair: "long",
+        hairColor: "#e0b25e",
+        accessory: "earrings",
+        photo: "https://randomuser.me/api/portraits/women/3.jpg",
+      },
     },
   ],
 } as const;

@@ -28,7 +28,6 @@ export function Tile({ seat, width, height, reduced, mini = false }: Props) {
       accessibilityLabel={`${seat.name}, ${seat.caption}`}
       accessibilityState={{ selected: seat.speaking }}
     >
-      <View style={[styles.glow, { backgroundColor: seat.color }]} pointerEvents="none" />
       <Face seat={seat} size={face} reduced={reduced} />
       <View style={[styles.plate, mini && styles.plateMini]}>
         <View style={[styles.pill, talking && styles.pillOnAir]}>
@@ -67,7 +66,6 @@ const styles = StyleSheet.create({
   },
   onAir: { borderColor: studio.onAir },
   addressed: { borderColor: studio.seatText, borderStyle: "dashed" },
-  glow: { ...StyleSheet.absoluteFill, opacity: 0.12 },
   plate: {
     position: "absolute",
     left: 8,

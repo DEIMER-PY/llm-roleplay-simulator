@@ -87,7 +87,7 @@ const styles = StyleSheet.create({
     backgroundColor: studio.ink,
   },
   barCompact: { paddingHorizontal: space.md, paddingVertical: space.sm },
-  spacer: { flex: 1 },
+  spacer: { flexGrow: 1, flexShrink: 1, flexBasis: 0 },
   tray: {
     position: "absolute",
     bottom: "100%",
@@ -96,9 +96,16 @@ const styles = StyleSheet.create({
     alignItems: "center",
     zIndex: 2,
   },
-  center: { flexDirection: "row", gap: space.sm, justifyContent: "center", flexShrink: 1 },
+  center: {
+    flexDirection: "row",
+    gap: space.sm,
+    justifyContent: "center",
+    flexShrink: 1,
+    minWidth: 0,
+  },
   control: {
-    minWidth: 56,
+    minWidth: 48,
+    flexShrink: 1,
     height: 56,
     paddingHorizontal: space.sm,
     borderRadius: radius.md,
@@ -114,8 +121,9 @@ const styles = StyleSheet.create({
   disabled: { opacity: 0.4 },
   label: { color: studio.seatText, fontFamily: font.body, fontSize: type.xs },
   centerCompact: { flex: 1, justifyContent: "flex-start" },
-  right: { flex: 1, alignItems: "flex-end" },
-  rightCompact: { flexGrow: 0, flexShrink: 0, flexBasis: "auto" },
+  /** Never narrower than the hang-up button, so the middle gives way instead. */
+  right: { flexGrow: 1, flexShrink: 0, flexBasis: 0, alignItems: "flex-end", minWidth: 132 },
+  rightCompact: { flexGrow: 0, flexShrink: 0, flexBasis: "auto", minWidth: 0 },
   end: {
     flexDirection: "row",
     alignItems: "center",

@@ -1,77 +1,106 @@
+import { createContext, createElement, type ReactNode, useContext, useMemo, useState } from "react";
 import { useColorScheme } from "react-native";
+import { readPref, writePref } from "./prefs.ts";
+import {
+  DEFAULT_THEME,
+  type Palette,
+  SCHEMES,
+  type Scheme,
+  THEME_IDS,
+  THEMES,
+  type ThemeDef,
+} from "./themes.ts";
 
 /**
- * Two layers: the "studio" (the call, always dark like a late-night voice channel, so the
- * speaking ring reads instantly) and the "desk" (lists, settings and the thread, light or
- * dark with the system). Green rings whoever is speaking (the voice-chat convention); iris
- * violet is for actions; each kind of scenario has its own signal colour.
+ * Two layers: the "studio" (the call, always dark and neutral like a video call, so faces
+ * and the green speaking ring carry the colour) and the "desk" (lists, settings and the
+ * thread), coloured by the theme the user picks in Settings (see themes.ts).
  */
 export const studio = {
-  ink: "#0B0D17",
-  wall: "#131628",
+  ink: "#09090B",
+  wall: "#121214",
   /** Table top: a warm walnut so the room reads as a room, not as another panel. */
   table: "#5A3D2B",
   tableTop: "#7A5338",
   tableEdge: "#3B271B",
   tableText: "#F6E7D6",
-  chair: "#232842",
+  chair: "#26262B",
+  chairArm: "#303036",
+  /** Notepads and cups on the table. */
+  paper: "#EFE8DC",
+  coffee: "#4A2E1C",
   /** Video tiles (gallery and speaker views). */
-  tile: "#1C2140",
+  tile: "#1B1B1F",
   onAir: "#3BD68A",
   onAirSoft: "rgba(59, 214, 138, 0.22)",
-  seatText: "#ECEEFA",
-  seatMuted: "#9BA2C4",
-  plate: "rgba(9, 11, 22, 0.82)",
-  control: "#1F2440",
-  controlOn: "#2C3358",
-  hangUp: "#F04E5E",
+  seatText: "#FAFAFA",
+  seatMuted: "#A1A1AA",
+  plate: "rgba(9, 9, 11, 0.82)",
+  control: "#222226",
+  controlOn: "#303036",
+  hangUp: "#EF4444",
 } as const;
 
-/** Signal colour per scenario kind: sidebar tiles, chips and the lobby banner. */
+/** Signal colour per scenario kind: sidebar tiles, chips and the lobby header. */
 export const kindColor = {
-  meeting: "#7C6CFF",
-  panel: "#2FB8E8",
-  debate: "#FF7A59",
-  immersion: "#F5B83D",
-  benchmark: "#3BD68A",
+  meeting: "#A78BFA",
+  panel: "#60A5FA",
+  debate: "#FB7185",
+  immersion: "#FBBF24",
+  benchmark: "#34D399",
 } as const;
 
-const light = {
-  bg: "#F3F4FA",
-  surface: "#FFFFFF",
-  surfaceAlt: "#ECEEF8",
-  rail: "#0F1222",
-  railPanel: "#151931",
-  railText: "#B9BFDB",
-  railActive: "#252B4D",
-  text: "#151829",
-  muted: "#5D6386",
-  border: "#DDE0EF",
-  accent: "#6A5AF9",
-  accentText: "#FFFFFF",
-  danger: "#E0384B",
-};
+export type Theme = Palette;
 
-const dark: typeof light = {
-  bg: "#171A2C",
-  surface: "#1E2238",
-  surfaceAlt: "#272C47",
-  rail: "#0D1020",
-  railPanel: "#13172B",
-  railText: "#AEB5D6",
-  railActive: "#252B4D",
-  text: "#ECEEFA",
-  muted: "#9BA2C4",
-  border: "#2F3557",
-  accent: "#8B7CFF",
-  accentText: "#100B33",
-  danger: "#FF6474",
-};
+interface Appearance {
+  theme: Theme;
+  themeId: string;
+  scheme: Scheme;
+  /** The scheme actually shown (system resolved). */
+  resolved: "light" | "dark";
+  setThemeId: (id: string) => void;
+  setScheme: (scheme: Scheme) => void;
+}
 
-export type Theme = typeof light;
+const THEME_KEY = "sim.theme";
+const SCHEME_KEY = "sim.scheme";
+
+const AppearanceContext = createContext<Appearance | null>(null);
+
+/** Holds the chosen theme and scheme (remembered on this device) for the whole app. */
+export function ThemeProvider({ children }: { children: ReactNode }) {
+  const system = useColorScheme();
+  const [themeId, setId] = useState(() => readPref(THEME_KEY, THEME_IDS, DEFAULT_THEME));
+  const [scheme, setSch] = useState<Scheme>(() => readPref(SCHEME_KEY, SCHEMES, "system"));
+  const value = useMemo<Appearance>(() => {
+    const def = THEMES.find((x) => x.id === themeId) ?? (THEMES[0] as ThemeDef);
+    const resolved = scheme === "system" ? (system === "light" ? "light" : "dark") : scheme;
+    return {
+      theme: def[resolved],
+      themeId,
+      scheme,
+      resolved,
+      setThemeId: (id) => {
+        setId(id);
+        writePref(THEME_KEY, id);
+      },
+      setScheme: (next) => {
+        setSch(next);
+        writePref(SCHEME_KEY, next);
+      },
+    };
+  }, [themeId, scheme, system]);
+  return createElement(AppearanceContext.Provider, { value }, children);
+}
+
+export function useAppearance(): Appearance {
+  const a = useContext(AppearanceContext);
+  if (!a) throw new Error("useAppearance needs <ThemeProvider>");
+  return a;
+}
 
 export function useTheme(): Theme {
-  return useColorScheme() === "dark" ? dark : light;
+  return useAppearance().theme;
 }
 
 /** Font faces are separate families (one per weight) so Android never fakes bold. */

@@ -28,7 +28,13 @@ export const openMeeting = {
       emblem: "lead",
       stack: ["Agenda", "Acuerdos", "Pendientes"],
       color: "#17807e",
-      avatar: { skin: 2, hair: "bun", hairColor: "#4a2c1d", accessory: "earrings" },
+      avatar: {
+        skin: 2,
+        hair: "bun",
+        hairColor: "#4a2c1d",
+        accessory: "earrings",
+        photo: "https://randomuser.me/api/portraits/women/26.jpg",
+      },
     },
     {
       id: "tomas",
@@ -45,7 +51,13 @@ export const openMeeting = {
       emblem: "skeptic",
       stack: ["Riesgos", "Supuestos"],
       color: "#c0392b",
-      avatar: { skin: 1, hair: "short", hairColor: "#2b2b2b", accessory: "beard" },
+      avatar: {
+        skin: 1,
+        hair: "short",
+        hairColor: "#2b2b2b",
+        accessory: "beard",
+        photo: "https://randomuser.me/api/portraits/men/31.jpg",
+      },
     },
     {
       id: "nora",
@@ -62,7 +74,13 @@ export const openMeeting = {
       emblem: "ideas",
       stack: ["Prototipos", "Brainstorm"],
       color: "#f39c12",
-      avatar: { skin: 4, hair: "curly", hairColor: "#1b120e", accessory: "none" },
+      avatar: {
+        skin: 4,
+        hair: "curly",
+        hairColor: "#1b120e",
+        accessory: "none",
+        photo: "https://randomuser.me/api/portraits/women/30.jpg",
+      },
     },
     {
       id: "ivan",
@@ -79,7 +97,13 @@ export const openMeeting = {
       emblem: "metrics",
       stack: ["KPIs", "SQL", "Dashboards"],
       color: "#2e86ab",
-      avatar: { skin: 0, hair: "short", hairColor: "#a0612b", accessory: "glasses" },
+      avatar: {
+        skin: 0,
+        hair: "short",
+        hairColor: "#a0612b",
+        accessory: "glasses",
+        photo: "https://randomuser.me/api/portraits/men/37.jpg",
+      },
     },
   ],
 } as const;

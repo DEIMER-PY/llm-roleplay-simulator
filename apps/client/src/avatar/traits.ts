@@ -28,7 +28,7 @@ const ACCESSORIES: readonly NonNullable<Avatar["accessory"]>[] = [
   "earrings",
 ];
 
-export type AvatarTraits = Required<Avatar> & { shirt: string };
+export type AvatarTraits = Required<Omit<Avatar, "photo">> & { shirt: string; photo?: string };
 
 /** FNV-1a: small, stable across platforms and good enough to spread a few ids. */
 function hash(text: string): number {
@@ -55,6 +55,13 @@ export function shade(hex: string, amount: number): string {
   return `#${channel(0)}${channel(1)}${channel(2)}`;
 }
 
+/** Black or white, whichever reads better on a #rrggbb background. */
+export function inkOn(hex: string): string {
+  const [r, g, b] = [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16) / 255);
+  const luma = 0.2126 * (r ?? 0) + 0.7152 * (g ?? 0) + 0.0722 * (b ?? 0);
+  return luma > 0.55 ? "#09090B" : "#FFFFFF";
+}
+
 /** The persona's full look: explicit fields win, missing ones come from a hash of the id. */
 export function avatarTraits(
   persona: Pick<PersonaDefinition, "id" | "color" | "avatar">,
@@ -67,5 +74,6 @@ export function avatarTraits(
     hairColor: a.hairColor ?? pick(HAIR_COLORS, h >>> 7),
     accessory: a.accessory ?? pick(ACCESSORIES, h >>> 11),
     shirt: shade(persona.color, -0.28),
+    photo: a.photo,
   };
 }

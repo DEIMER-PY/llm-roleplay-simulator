@@ -29,7 +29,13 @@ export const rustVsCDebate = {
       emblem: "mic",
       stack: ["Tiempos", "Réplicas"],
       color: "#8e7dbe",
-      avatar: { skin: 1, hair: "bob", hairColor: "#2b1b14", accessory: "earrings" },
+      avatar: {
+        skin: 1,
+        hair: "bob",
+        hairColor: "#2b1b14",
+        accessory: "earrings",
+        photo: "https://randomuser.me/api/portraits/women/23.jpg",
+      },
     },
     {
       id: "rust-advocate",
@@ -46,7 +52,13 @@ export const rustVsCDebate = {
       emblem: "systems",
       stack: ["Rust", "Ownership", "Cargo"],
       color: "#e4572e",
-      avatar: { skin: 3, hair: "curly", hairColor: "#120d0b", accessory: "none" },
+      avatar: {
+        skin: 3,
+        hair: "curly",
+        hairColor: "#120d0b",
+        accessory: "none",
+        photo: "https://randomuser.me/api/portraits/men/47.jpg",
+      },
     },
     {
       id: "c-veteran",
@@ -63,7 +75,13 @@ export const rustVsCDebate = {
       emblem: "chip",
       stack: ["C", "Firmware", "MISRA"],
       color: "#2e86ab",
-      avatar: { skin: 2, hair: "bun", hairColor: "#b9b4ad", accessory: "glasses" },
+      avatar: {
+        skin: 2,
+        hair: "bun",
+        hairColor: "#b9b4ad",
+        accessory: "glasses",
+        photo: "https://randomuser.me/api/portraits/women/14.jpg",
+      },
     },
   ],
 } as const;

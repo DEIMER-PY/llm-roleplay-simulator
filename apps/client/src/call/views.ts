@@ -1,27 +1,13 @@
 import { useCallback, useState } from "react";
+import { readPref, writePref } from "../ui/prefs.ts";
 
 export const VIEWS = ["table", "speaker", "gallery"] as const;
 export type CallView = (typeof VIEWS)[number];
 
 const KEY = "sim.call.view";
 
-/** Browser storage can be missing or throw (private mode, native): treat it as optional. */
-function load(): CallView {
-  try {
-    const v = globalThis.localStorage?.getItem(KEY);
-    return VIEWS.find((x) => x === v) ?? "table";
-  } catch {
-    return "table";
-  }
-}
-
-function save(view: CallView): void {
-  try {
-    globalThis.localStorage?.setItem(KEY, view);
-  } catch {
-    // not persisted; the choice still applies to this call
-  }
-}
+const load = (): CallView => readPref(KEY, VIEWS, "table");
+const save = (view: CallView) => writePref(KEY, view);
 
 export function nextView(view: CallView): CallView {
   return VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.length] ?? "table";

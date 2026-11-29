@@ -27,7 +27,13 @@ export const officeChaos = {
       emblem: "design",
       stack: ["UX", "Branding"],
       color: "#f4a259",
-      avatar: { skin: 3, hair: "short", hairColor: "#1a1210", accessory: "beard" },
+      avatar: {
+        skin: 3,
+        hair: "short",
+        hairColor: "#1a1210",
+        accessory: "beard",
+        photo: "https://randomuser.me/api/portraits/men/58.jpg",
+      },
     },
     {
       id: "cdmx",
@@ -45,7 +51,13 @@ export const officeChaos = {
       emblem: "plan",
       stack: ["Scrum", "Jira"],
       color: "#bc4b51",
-      avatar: { skin: 4, hair: "long", hairColor: "#0f0b0a", accessory: "earrings" },
+      avatar: {
+        skin: 4,
+        hair: "long",
+        hairColor: "#0f0b0a",
+        accessory: "earrings",
+        photo: "https://randomuser.me/api/portraits/women/8.jpg",
+      },
     },
     {
       id: "london",
@@ -63,7 +75,13 @@ export const officeChaos = {
       emblem: "globe",
       stack: ["Excel", "British English"],
       color: "#5b8e7d",
-      avatar: { skin: 0, hair: "short", hairColor: "#c48a3a", accessory: "none" },
+      avatar: {
+        skin: 0,
+        hair: "short",
+        hairColor: "#c48a3a",
+        accessory: "none",
+        photo: "https://randomuser.me/api/portraits/men/14.jpg",
+      },
     },
   ],
 } as const;

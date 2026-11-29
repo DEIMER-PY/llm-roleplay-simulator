@@ -80,6 +80,14 @@ export const UI = {
     cutOff: "interrumpido",
     recording: "Grabando",
     space: "Espacio",
+    appearance: {
+      title: "Apariencia",
+      scheme: "Esquema de color",
+      schemes: { system: "Sistema", light: "Claro", dark: "Oscuro" },
+      themes: "Temas",
+      themesHint:
+        "Cada tema tiene versión clara y oscura. La llamada siempre es oscura, como en una videollamada.",
+    },
     memory: {
       title: "Memoria del equipo",
       hint: "Lo que el equipo recuerda entre reuniones de esta sala: quién es quién, con qué modelo funciona cada uno, quién se encarga de qué y lo que se decidió. Se completa sola al terminar cada reunión.",
@@ -232,6 +240,14 @@ export const UI = {
     cutOff: "interrupted",
     recording: "Recording",
     space: "Space",
+    appearance: {
+      title: "Appearance",
+      scheme: "Color scheme",
+      schemes: { system: "System", light: "Light", dark: "Dark" },
+      themes: "Themes",
+      themesHint:
+        "Every theme has a light and a dark version. The call is always dark, like a video call.",
+    },
     memory: {
       title: "Team memory",
       hint: "What the team remembers between meetings in this room: who is who, which model each one runs on, who owns what and what was decided. It fills itself in when each meeting ends.",

@@ -28,6 +28,15 @@ export const AvatarSchema = z.object({
     .regex(/^#[0-9a-fA-F]{6}$/)
     .optional(),
   accessory: z.enum(["none", "glasses", "beard", "earrings"]).optional(),
+  /**
+   * Portrait photo (https). Shown instead of the illustration when it loads; the
+   * illustration stays as the offline fallback and for moods.
+   */
+  photo: z
+    .string()
+    .url()
+    .regex(/^https:\/\//, "photo must be https")
+    .optional(),
 });
 export type Avatar = z.infer<typeof AvatarSchema>;
 
