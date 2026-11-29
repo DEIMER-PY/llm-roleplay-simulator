@@ -213,3 +213,35 @@ El usuario quiere realismo: practicar entrevistas, debates e idiomas en un ambie
   - Solo el rol **participante** interrumpe de verdad.
 - El tema activo también entra en el prompt del **acta final**, y cada cambio de tema aparece en ella como un hito.
 - El *ack* lo acepta el hub desde cualquier cliente conectado a esa sesión (el primero que llegue). En las grabaciones el ritmo no aplica.
+
+## 9. Ampliación (2026-11-29): equipo de proyecto, presentaciones y memoria
+
+Pedido del usuario: abrir la reunión ("muy buenos días, cada uno se va a presentar y vamos a definir roles"), que cada modelo diga su nombre y **qué modelo usa**, que eso **quede en memoria** para las siguientes reuniones de ese escenario, y un escenario de trabajo donde el usuario orquesta y los modelos toman roles (backend, frontend, base de datos, QA, validador, DevOps, IA que valida rúbricas y viabilidad) según sus fuertes o su preferencia.
+
+- **Escenario `project-team`**
+  - Kind `meeting`, acta `minutes`, `topicRequired` (el proyecto) y el usuario como participante (orquestador).
+  - Siete personajes: Bruno (backend), Fernanda (frontend), Diego (datos), Valentina (QA), Renata (revisora de calidad), Omar (DevOps) y Ada (IA/rúbricas).
+  - Cada uno trae fuertes y un rol *preferido*, pero puede proponer otro.
+  - El elenco máximo sube de 6 a 8.
+- **Ronda de presentaciones**
+  - `engine.startRound("intro")` encola a todo el elenco en orden, con el nuevo intent `introduce`: "Preséntate: tu nombre, el modelo con el que funcionas, tus fortalezas y el rol que te gustaría asumir."
+  - Se dispara con un botón **Presentaciones** o si el usuario escribe o dice "preséntense / preséntate / introduce yourselves".
+  - Mientras la ronda dura, el director no interviene; se puede interrumpir como cualquier turno.
+- **Modelo real en el prompt**
+  - El motor recibe `modelLabel(ref) → string`. El hub lo resuelve con los alias de Configuración, así el personaje puede decir "funciono con llama-3.3-70b".
+  - Solo se muestra en la ronda de presentaciones y en el escenario benchmark.
+- **Memoria del equipo** (por escenario)
+  - Nueva tabla `memory (id, scenario_id, kind, text, created_at)` con `kind` = `member | role | decision | fact`.
+  - Al terminar una sesión con turnos, el modelo del acta extrae hasta 12 notas en JSON (`[{kind,text}]`), que se guardan sin duplicados.
+  - El modo demo extrae notas deterministas de las presentaciones.
+  - Las notas (máximo 30, las más recientes) entran en el prompt de los personajes y del director como "Memoria del equipo (reuniones anteriores)".
+  - Router: `memory.list({scenarioId})`, `memory.add`, `memory.remove`, `memory.clear`.
+  - UI: panel **Memoria** en el lobby del escenario, para ver, añadir, borrar y vaciar notas.
+- **Proveedor Google Gemini** (AI Studio, plan gratuito)
+  - Preset con la URL compatible con OpenAI `https://generativelanguage.googleapis.com/v1beta/openai`.
+  - Las claves se obtienen en `https://aistudio.google.com/apikey`.
+
+Decisiones mías:
+- La memoria es por escenario, no por "proyecto con nombre". Si hace falta, se añade después como una etiqueta.
+- La extracción usa el modelo del acta para no añadir otra configuración.
+- Una nota duplicada (mismo texto normalizado) no se guarda dos veces.
