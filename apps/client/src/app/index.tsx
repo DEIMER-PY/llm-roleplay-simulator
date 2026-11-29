@@ -50,6 +50,7 @@ export default function Lobby() {
         scenarioId: scenario.id,
         language,
         topic: topic.trim() || undefined,
+        voice: true, // calls open with audio on; the room tells the server if it is muted
       });
       router.push({
         pathname: "/session/[id]",

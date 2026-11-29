@@ -5,6 +5,7 @@ import {
   MoodSchema,
   ReactionSchema,
   SessionEventSchema,
+  speakingBudgetMs,
   TOPIC_MAX,
   TopicSchema,
   TurnSchema,
@@ -61,5 +62,13 @@ describe("live call contracts", () => {
     ]) {
       expect(SessionEventSchema.parse(e).type).toBe(e.type);
     }
+  });
+});
+
+describe("speakingBudgetMs", () => {
+  it("grows with the words and caps at 30 s", () => {
+    expect(speakingBudgetMs("")).toBe(1000);
+    expect(speakingBudgetMs("uno dos  tres")).toBe(2800);
+    expect(speakingBudgetMs("palabra ".repeat(500))).toBe(30_000);
   });
 });

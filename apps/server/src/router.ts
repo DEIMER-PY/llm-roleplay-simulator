@@ -47,10 +47,16 @@ export function createAppRouter(hub: SessionHub, runtime: LlmRuntime) {
             scenarioId: z.string().min(1),
             language: LanguageSchema,
             topic: TopicSchema.optional(),
+            voice: z.boolean().optional(),
           }),
         )
         .mutation(({ input }) =>
-          guard(() => hub.create(input.scenarioId, input.language, input.topic)),
+          guard(() =>
+            hub.create(input.scenarioId, input.language, {
+              topic: input.topic,
+              voice: input.voice,
+            }),
+          ),
         ),
       state: t.procedure
         .input(SessionInput)

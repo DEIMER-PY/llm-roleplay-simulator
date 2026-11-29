@@ -1,11 +1,12 @@
-import type {
-  Language,
-  ModelRef,
-  Reaction,
-  ScenarioDefinition,
-  SessionEvent,
-  SessionSummary,
-  Turn,
+import {
+  type Language,
+  type ModelRef,
+  type Reaction,
+  type ScenarioDefinition,
+  type SessionEvent,
+  type SessionSummary,
+  speakingBudgetMs,
+  type Turn,
 } from "@sim/contracts";
 import {
   type Clock,
@@ -48,15 +49,14 @@ export interface SessionHubDeps {
 
 /** Pause between turns when the client is not speaking them aloud. */
 export const TEXT_PAUSE_MS = 600;
-const VOICE_MAX_MS = 30_000;
-
-/** How long the client may take to read a turn aloud before the call moves on anyway. */
-export function speakingTimeMs(text: string): number {
-  const words = text.split(/\s+/).filter(Boolean).length;
-  return Math.min(VOICE_MAX_MS, 400 + words * 450);
-}
-
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+export interface CreateOptions {
+  /** Today's agenda; required by scenarios with `topicRequired`. */
+  topic?: string;
+  /** The client reads turns aloud from the start (see `setPacing`). */
+  voice?: boolean;
+}
 
 export interface SessionState {
   sessionId: string;
@@ -92,7 +92,11 @@ export class SessionHub {
 
   constructor(private readonly deps: SessionHubDeps) {}
 
-  create(scenarioId: string, language: Language, topic?: string): { sessionId: string } {
+  create(
+    scenarioId: string,
+    language: Language,
+    { topic, voice = false }: CreateOptions = {},
+  ): { sessionId: string } {
     const scenario = findScenario(scenarioId);
     if (!scenario) throw new HubError("NOT_FOUND", `unknown scenario: ${scenarioId}`);
     if (!scenario.languages.includes(language)) {
@@ -141,7 +145,7 @@ export class SessionHub {
       events,
       waiters,
       running: Promise.resolve(),
-      voice: false,
+      voice,
     };
     this.live.set(sessionId, session);
     if (topic) engine.setTopic(topic);
@@ -332,7 +336,7 @@ export class SessionHub {
 
   private async pace(r: LiveSession, turn: Turn): Promise<void> {
     const pause = this.deps.pause ?? sleep;
-    const ms = r.voice ? speakingTimeMs(turn.text) : TEXT_PAUSE_MS;
+    const ms = r.voice ? speakingBudgetMs(turn.text) : TEXT_PAUSE_MS;
     await new Promise<void>((release) => {
       r.pacing = { turnId: turn.id, release };
       pause(ms).then(release, release);

@@ -7,7 +7,7 @@ const never = () => new Promise<void>(() => {});
 describe("live calls", () => {
   it("opens with the agenda when created with a topic", async () => {
     const { hub, store } = testStack();
-    const { sessionId } = hub.create("tech-panel", "es", "Microservicios en pagos");
+    const { sessionId } = hub.create("tech-panel", "es", { topic: "Microservicios en pagos" });
     await hub.idle(sessionId);
     expect(hub.state(sessionId).topic).toBe("Microservicios en pagos");
     expect(store.events(sessionId)[0]).toMatchObject({
@@ -21,13 +21,12 @@ describe("live calls", () => {
     expect(() => hub.create("open-meeting", "es")).toThrow(
       expect.objectContaining({ code: "BAD_REQUEST" }),
     );
-    expect(() => hub.create("open-meeting", "es", "Plan de lanzamiento")).not.toThrow();
+    expect(() => hub.create("open-meeting", "es", { topic: "Plan de lanzamiento" })).not.toThrow();
   });
 
   it("with voice on, waits for the client to finish speaking each turn", async () => {
     const { hub } = testStack({ pause: never });
-    const { sessionId } = hub.create("tech-panel", "es");
-    hub.setPacing(sessionId, true);
+    const { sessionId } = hub.create("tech-panel", "es", { voice: true });
     await until(() => hub.state(sessionId).transcript.length === 1);
     await new Promise((r) => setTimeout(r, 30));
     expect(hub.state(sessionId).transcript).toHaveLength(1); // still waiting for the ack
@@ -43,7 +42,7 @@ describe("live calls", () => {
     await hub.idle(sessionId);
     expect(hub.state(sessionId).status).toBe("awaiting_user");
     const waits = pause.mock.calls.map((c) => (c as unknown as [number])[0]);
-    expect(waits.every((ms) => ms >= 400 && ms <= 30_000)).toBe(true);
+    expect(waits.every((ms) => ms >= 1000 && ms <= 30_000)).toBe(true);
   });
 
   it("without voice, leaves a short natural pause between turns", async () => {

@@ -30,7 +30,7 @@ interface Props {
     onSend: () => void;
     enabled: boolean;
     placeholder: string;
-    /** Extra control next to the field (dictation on narrow screens). */
+    /** Extra control next to the field (e.g. the microphone on narrow screens). */
     accessory?: React.ReactNode;
   };
 }

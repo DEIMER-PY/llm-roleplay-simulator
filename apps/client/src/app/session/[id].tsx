@@ -32,7 +32,7 @@ import { Sidebar } from "../../shell/Sidebar.tsx";
 import { useLanguage } from "../../ui/LanguageContext.tsx";
 import { font, radius, space, studio, type Theme, type, useTheme } from "../../ui/theme.ts";
 import { useBreakpoint } from "../../ui/useBreakpoint.ts";
-import { useDictation } from "../../voice/useDictation.ts";
+import { useOpenMic } from "../../voice/useOpenMic.ts";
 import { stopSpeaking, useVoiceOut } from "../../voice/useVoiceOut.ts";
 
 const VIEW_ICON = {
@@ -75,7 +75,7 @@ export default function CallRoom() {
   const live = room.status === "running" || room.status === "awaiting_user";
   const elapsed = useElapsed(room.status !== "ended");
 
-  useVoiceOut(voiceOn, room.turns, scenario, language);
+  const voice = useVoiceOut(voiceOn, room.turns, scenario, language, session.ack);
 
   const userRole = scenario?.userRole ?? "observer";
   const canSpeak = userRole !== "observer" && live;
@@ -87,7 +87,26 @@ export default function CallRoom() {
     stopSpeaking();
     void session.say(text);
   }
-  const dictation = useDictation(language, say);
+  const mic = useOpenMic({
+    language,
+    speaking: voice?.text ?? "",
+    onBargeIn: () => {
+      if (!canSpeak) return;
+      if (userRole === "audience") {
+        if (!room.handRaised && !myTurn) void session.raiseHand();
+        return;
+      }
+      stopSpeaking();
+      if (personaSpeaking) void session.interrupt();
+    },
+    onFinal: say,
+  });
+
+  // With voice on, the server waits for each turn to be heard before the next one.
+  const { setPacing } = session;
+  useEffect(() => {
+    if (live) setPacing(voiceOn);
+  }, [live, voiceOn, setPacing]);
 
   const you: Who = { name: t.you, caption: t.seatRole[userRole], color: theme.accent };
   const who = (id: Speaker): Who => {
@@ -107,18 +126,14 @@ export default function CallRoom() {
 
   function finish() {
     stopSpeaking();
-    dictation.stop();
+    mic.off();
     void session.end();
   }
 
-  function toggleMic() {
-    stopSpeaking();
-    if (dictation.listening) dictation.stop();
-    else void dictation.start();
-  }
-
+  const micReady = canSpeak && mic.available;
   useShortcuts({
-    m: canSpeak && dictation.available ? { down: toggleMic } : undefined,
+    m: micReady ? { down: () => void mic.toggle() } : undefined,
+    " ": micReady ? { down: () => void mic.hold(), up: mic.release } : undefined,
     t: live ? { down: () => setEditingTopic(true) } : undefined,
     v: { down: cycleView },
     r: live ? { down: () => setPicker((v) => !v) } : undefined,
@@ -157,13 +172,14 @@ export default function CallRoom() {
 
   // ---- controls ----
   const controls: Control[] = [];
-  if (canSpeak && dictation.available) {
+  if (micReady) {
+    const open = mic.mode === "open";
     controls.push({
       key: "mic",
-      icon: dictation.listening ? "mic" : "mic-outline",
-      label: dictation.listening ? t.controls.micOn : t.controls.mic,
-      on: dictation.listening,
-      onPress: toggleMic,
+      icon: open ? "mic" : "mic-off-outline",
+      label: open ? t.controls.micOn : t.controls.mic,
+      on: open,
+      onPress: () => void mic.toggle(),
     });
   }
   if (userRole === "participant" && live) {
@@ -248,10 +264,14 @@ export default function CallRoom() {
     />
   );
 
-  const seats = scenario ? buildSeats(scenario, language, room, you) : [];
+  // While a turn is still being read aloud, its persona keeps the floor on screen.
+  const floor = room.speaking ?? voice?.speaker ?? null;
+  const seats = scenario ? buildSeats(scenario, language, { ...room, speaking: floor }, you) : [];
   const overlays = (
     <>
-      {!compact && current && current.state === "streaming" && current.text ? (
+      {compact ? null : voice ? (
+        <Captions name={who(voice.speaker).name} color={studio.onAir} text={voice.text} />
+      ) : current && current.state === "streaming" && current.text ? (
         <Captions name={who(current.speaker).name} color={studio.onAir} text={current.text} />
       ) : null}
       {scenario?.kind === "benchmark" && boardOn && !compact && view === "table" ? (
@@ -266,7 +286,7 @@ export default function CallRoom() {
       {help ? <ShortcutHelp t={t} onClose={() => setHelp(false)} /> : null}
     </>
   );
-  const focus = room.speaking ?? room.thinking ?? (myTurn ? USER : room.turns.at(-1)?.speaker);
+  const focus = floor ?? room.thinking ?? (myTurn ? USER : room.turns.at(-1)?.speaker);
 
   const stage = (
     <View style={[s.stageWrap, compact && s.stageWrapCompact]}>
@@ -322,9 +342,10 @@ export default function CallRoom() {
 
   const status = view === "table" ? null : tableTitle;
   const notice =
-    dictation.listening || actionError || status ? (
-      <Text style={[s.notice, actionError ? { color: theme.danger } : null]}>
-        {actionError ?? (dictation.listening ? `${t.listening} ${dictation.partial}` : status)}
+    mic.partial || mic.error || actionError || status ? (
+      <Text style={[s.notice, actionError || mic.error ? { color: theme.danger } : null]}>
+        {actionError ??
+          (mic.error ? t.micError : mic.partial ? `${t.listening} ${mic.partial}` : status)}
       </Text>
     ) : null;
 
