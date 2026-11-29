@@ -36,10 +36,10 @@ Idiomas soportados: **es** y **en** (UI y contenido). El idioma se elige por ses
 - Respuestas en **streaming en tiempo real** (token a token) en web, Android e iOS.
 - Turnos sin choques, con personalidades distinguibles.
 - Funcionar **solo con planes gratuitos**.
+- **Voz y texto** (petición del dueño, 2026-11-28): el usuario puede hablar o escribir; cada personaje puede oírse con su propia voz (ver §6.8).
 - Modo benchmark con métricas: latencia, tiempo al primer token, tokens/s, tokens usados, errores/fallbacks, puntuación del juez.
 
 **No-objetivos (v1)**
-- Voz (STT/TTS) — previsto para después (catálogo *public-apis*: Audexum u otros).
 - Cuentas de usuario, multiusuario, pagos.
 - App de escritorio empaquetada (ver §6.6: se deja preparado, no se publica en v1).
 - Editor visual de escenarios (en v1 se editan como archivos).
@@ -208,7 +208,15 @@ Adaptadores en `llm` y `server`. Los tests de `core` usan *fakes* de los puertos
 | Calidad | Biome (lint+format), Vitest, dependency-cruiser, Husky + lint-staged | Estilo único, tests, fronteras entre capas |
 | CI | GitHub Actions: typecheck, lint, test, depcruise | Cada PR a `develop` |
 
-### 6.8 Proveedores y claves
+### 6.8 Voz (costo cero)
+
+- **Voz → texto:** reconocimiento del propio dispositivo/navegador (`expo-speech-recognition` en iOS/Android; Web Speech API en web). Gratis, sin servidor. Lo reconocido entra por el mismo `submitUserTurn(text)`: el núcleo no sabe si fue voz o teclado.
+- **Texto → voz:** `expo-speech` (voces del sistema operativo; en web, `speechSynthesis`). Cada `PersonaDefinition` tiene un campo opcional `voice` (idioma/variante, tono, velocidad) para que cada personaje suene distinto.
+- **Sin choques al hablar:** la reproducción es una **cola en el cliente** que sigue el orden de los eventos `turn.ended` (la palabra ya está serializada en el servidor). Levantar la mano o empezar a hablar corta la reproducción en curso.
+- Es un adaptador del cliente (`apps/client/src/voice/`), detrás de una interfaz `SpeechIn` / `SpeechOut`; si más adelante se quiere una voz más natural (proveedor TTS gratuito), se cambia la implementación sin tocar el resto.
+- Disponibilidad: el reconocimiento en el navegador depende del navegador (Chrome/Edge sí; Firefox no). En esos casos queda el texto.
+
+### 6.9 Proveedores y claves
 
 - El usuario crea cuentas y conecta en el **panel de OmniRoute**: **OpenRouter, Groq, NVIDIA NIM, Mistral**, opcional **Z AI (GLM)**.
 - El server solo conoce `OMNIROUTE_BASE_URL` y `OMNIROUTE_API_KEY` (`.env`, nunca en git; `.env.example` sí).
@@ -245,6 +253,7 @@ Adaptadores en `llm` y `server`. Los tests de `core` usan *fakes* de los puertos
 2. `contracts` + `core` (Floor, Director heurístico, PromptComposer) con tests.
 3. Adaptador `llm` + server tRPC con una sesión mínima en streaming.
 4. Cliente Expo: sala que reproduce eventos (web primero, luego móvil con polyfill SSE).
+4b. Voz: entrada por voz y voces por personaje con cola de reproducción.
 5. Director LLM + mano levantada + escenario 1.
 6. Escenarios 2 y 3 (solo definiciones + informes).
 7. Modo benchmark (métricas, juez, persistencia, vista comparativa).

@@ -1,0 +1,36 @@
+import { z } from "zod";
+import { LanguageSchema, LocalizedTextSchema } from "./language.ts";
+import { PersonaDefinitionSchema } from "./persona.ts";
+
+export const ScenarioKindSchema = z.enum(["panel", "debate", "immersion", "benchmark"]);
+export type ScenarioKind = z.infer<typeof ScenarioKindSchema>;
+
+export const TurnRulesSchema = z.object({
+  maxTurns: z.number().int().positive().default(40),
+  maxConsecutiveAiTurns: z.number().int().positive().default(3),
+  fairnessWindow: z.number().int().positive().default(6),
+});
+
+export const ScenarioDefinitionSchema = z.object({
+  id: z.string().min(1),
+  kind: ScenarioKindSchema,
+  title: LocalizedTextSchema,
+  premise: LocalizedTextSchema,
+  languages: z.array(LanguageSchema).min(1),
+  userRole: z.enum(["participant", "observer"]),
+  cast: z
+    .array(PersonaDefinitionSchema)
+    .min(2)
+    .max(6)
+    .superRefine((cast, ctx) => {
+      const seen = new Set<string>();
+      for (const p of cast) {
+        if (seen.has(p.id))
+          ctx.addIssue({ code: "custom", message: `duplicate persona id: ${p.id}` });
+        seen.add(p.id);
+      }
+    }),
+  rules: TurnRulesSchema.prefault({}),
+  report: z.enum(["evaluation", "debate_summary", "glossary", "benchmark"]),
+});
+export type ScenarioDefinition = z.infer<typeof ScenarioDefinitionSchema>;
