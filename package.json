@@ -1,0 +1,27 @@
+{
+  "name": "llm-roleplay-simulator",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.11.2",
+  "engines": {
+    "node": ">=24 <27"
+  },
+  "scripts": {
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "depcruise": "depcruise packages apps --config .dependency-cruiser.cjs",
+    "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm depcruise",
+    "prepare": "git config core.hooksPath .githooks",
+    "build:web": "pnpm --filter @sim/client export:web",
+    "build:exe": "pnpm build:web && pnpm --filter @sim/server build:exe"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.9",
+    "dependency-cruiser": "18.9.0",
+    "turbo": "2.11.13",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}
